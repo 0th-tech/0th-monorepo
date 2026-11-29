@@ -15,7 +15,9 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY services/server/package.json services/server/
-RUN pnpm install --frozen-lockfile --prod --filter server
+COPY packages/protocol/package.json packages/protocol/
+RUN pnpm install --frozen-lockfile --prod --filter server...
+COPY packages/protocol/src packages/protocol/src
 
 COPY --from=rapidsnark /rapidsnark/prover /usr/local/bin/rapidsnark
 COPY circuit/release/login.zkey circuit/release/vk.json circuit/release/login-witness.dat circuit/release/

@@ -15,6 +15,14 @@ jobs:
       - uses: ./.github/actions/node
       - run: make -C circuit test typecheck fmt-check
 
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/node
+      - run: make -C packages/protocol test typecheck fmt-check
+      - run: make -C packages/sdk test typecheck fmt-check
+
   contracts:
     runs-on: ubuntu-latest
     steps:

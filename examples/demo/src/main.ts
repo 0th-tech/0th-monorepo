@@ -1,5 +1,12 @@
-import { accountAddress, newSession, sessionAccount } from "@0th/starknet";
-import { CallData, RpcProvider, cairo, stark, uint256 } from "starknet";
+import {
+  type Session,
+  accountAddress,
+  finishLogin,
+  pendingLogin,
+  sessionAccount,
+  startLogin,
+} from "@0th/starknet";
+import { CallData, RpcProvider, cairo, uint256 } from "starknet";
 
 // Vite inlines these at build time, so a missing one is undefined in the bundle
 function need(name: string) {
@@ -9,29 +16,34 @@ function need(name: string) {
 }
 
 const provider = new RpcProvider({ nodeUrl: need("VITE_RPC_URL") });
-const serverUrl = need("VITE_SERVER_URL");
 const deployment = {
   verifierClassHash: need("VITE_VERIFIER_CLASS_HASH"),
   accountClassHash: need("VITE_ACCOUNT_CLASS_HASH"),
+};
+const config = {
+  clientId: need("VITE_GOOGLE_CLIENT_ID"),
+  // Google answers to this page, registered with its trailing slash
+  redirectUri: `${location.origin}/`,
+  serverUrl: need("VITE_SERVER_URL"),
 };
 
 const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 
-// Kept across reloads, so every click is a new session on the same account
-const IDENTITY = "0th.demo.identity";
-const identity = BigInt(
-  localStorage.getItem(IDENTITY) ?? stark.randomAddress(),
-);
-localStorage.setItem(IDENTITY, String(identity));
-const address = accountAddress(deployment, identity);
-
 const log = document.getElementById("log")!;
 const say = (line: string) => (log.textContent += line + "\n");
+const fail = (e: unknown) => {
+  say(`error: ${e}`);
+  console.error(e);
+};
 const seconds = (since: number) =>
   `${((performance.now() - since) / 1000).toFixed(1)}s`;
+const transferButton = document.getElementById("transfer") as HTMLButtonElement;
 
-async function balance() {
+let session: Session | undefined;
+let address = "";
+
+async function balance(address: string) {
   const [low, high] = await provider.callContract({
     contractAddress: STRK,
     entrypoint: "balance_of",
@@ -40,20 +52,27 @@ async function balance() {
   return uint256.uint256ToBN({ low: low!, high: high! });
 }
 
-async function run() {
-  log.textContent = "";
+// Back from Google: the letter in the URL becomes a session, with nothing sent on chain
+async function finish() {
+  const pending = pendingLogin();
+  if (!pending) return;
+  const since = performance.now();
+  session = await finishLogin(pending, config);
+  address = accountAddress(deployment, session.identity);
+  say(`logged in, session key proved in ${seconds(since)}`);
+  document.getElementById("account")!.textContent = `account ${address}`;
+  transferButton.disabled = false;
+}
+
+async function transfer() {
+  if (!session) return;
   try {
     // The account pays for its own deploy and transactions
-    if ((await balance()) === 0n) {
-      say(`send STRK to ${address}, then run again`);
+    if ((await balance(address)) === 0n) {
+      say(`send STRK to ${address}, then transfer again`);
       return;
     }
-
-    let since = performance.now();
-    const session = await newSession(serverUrl, identity);
-    say(`session key proved in ${seconds(since)}`);
-
-    since = performance.now();
+    const since = performance.now();
     const { transaction_hash } = await sessionAccount(
       provider,
       deployment,
@@ -68,10 +87,10 @@ async function run() {
     });
     say(`transfer ${transaction_hash} accepted in ${seconds(since)}`);
   } catch (e) {
-    say(`error: ${e}`);
-    console.error(e);
+    fail(e);
   }
 }
 
-document.getElementById("run")!.onclick = run;
-document.getElementById("account")!.textContent = `account ${address}`;
+document.getElementById("login")!.onclick = () => startLogin(config);
+transferButton.onclick = transfer;
+finish().catch(fail);

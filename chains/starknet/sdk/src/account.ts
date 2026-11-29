@@ -8,7 +8,7 @@ import {
   hash,
   stark,
 } from "starknet";
-import type { Session } from "./session.ts";
+import type { Session } from "@0th/sdk";
 
 export type Deployment = {
   verifierClassHash: string;

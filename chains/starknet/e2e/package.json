@@ -10,6 +10,7 @@
     "fmt-check": "prettier --check test"
   },
   "dependencies": {
+    "@0th/protocol": "workspace:*",
     "@0th/starknet": "workspace:*",
     "starknet": "catalog:"
   },

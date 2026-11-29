@@ -43,7 +43,7 @@ fund:
 
 e2e:
 	@test "$(NETWORK)" = devnet || { echo "make e2e runs on devnet only"; exit 1; }
-	$(MAKE) down devnet deploy up
+	$(MAKE) down devnet deploy up COMPOSE_FILE=compose.yaml:chains/starknet/e2e/compose.yaml
 	$(MAKE) e2e-test || { $(MAKE) down; exit 1; }
 	$(MAKE) down
 
@@ -52,12 +52,16 @@ e2e-test:
 
 test:
 	$(MAKE) -C circuit test
+	$(MAKE) -C packages/protocol test
+	$(MAKE) -C packages/sdk test
 	$(MAKE) -C chains/starknet/contracts test
 	$(MAKE) -C chains/starknet/sdk test
 	$(MAKE) -C services/server test
 
 typecheck:
 	$(MAKE) -C circuit typecheck
+	$(MAKE) -C packages/protocol typecheck
+	$(MAKE) -C packages/sdk typecheck
 	$(MAKE) -C chains/starknet/contracts typecheck
 	$(MAKE) -C chains/starknet/sdk typecheck
 	$(MAKE) -C chains/starknet/e2e typecheck
@@ -66,6 +70,8 @@ typecheck:
 
 fmt:
 	$(MAKE) -C circuit fmt
+	$(MAKE) -C packages/protocol fmt
+	$(MAKE) -C packages/sdk fmt
 	$(MAKE) -C chains/starknet/contracts fmt
 	$(MAKE) -C chains/starknet/sdk fmt
 	$(MAKE) -C chains/starknet/e2e fmt
@@ -74,6 +80,8 @@ fmt:
 
 fmt-check:
 	$(MAKE) -C circuit fmt-check
+	$(MAKE) -C packages/protocol fmt-check
+	$(MAKE) -C packages/sdk fmt-check
 	$(MAKE) -C chains/starknet/contracts fmt-check
 	$(MAKE) -C chains/starknet/sdk fmt-check
 	$(MAKE) -C chains/starknet/e2e fmt-check

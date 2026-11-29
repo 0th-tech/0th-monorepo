@@ -179,6 +179,9 @@ catalogs:
     garaga:
       specifier: 1.1.0
       version: 1.1.0
+    poseidon-lite:
+      specifier: 0.3.0
+      version: 0.3.0
     prettier:
       specifier: 3.10.1
       version: 3.10.1
@@ -214,6 +217,9 @@ importers:
 
   chains/starknet/e2e:
     dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
       '@0th/starknet':
         specifier: workspace:*
         version: link:../sdk
@@ -233,6 +239,9 @@ importers:
 
   chains/starknet/sdk:
     dependencies:
+      '@0th/sdk':
+        specifier: workspace:*
+        version: link:../../../packages/sdk
       starknet:
         specifier: 'catalog:'
         version: 10.8.0(typescript@7.0.2)(zod@4.6.7)
@@ -281,11 +290,49 @@ importers:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.6)
 
+  packages/protocol:
+    dependencies:
+      poseidon-lite:
+        specifier: 'catalog:'
+        version: 0.3.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/sdk:
+    dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   services/server:
     dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       garaga:
         specifier: 'catalog:'
         version: 1.1.0
+      jose:
+        specifier: ^6.2.12
+        version: 6.2.18
       starknet:
         specifier: 'catalog:'
         version: 10.8.0(typescript@7.0.2)(zod@4.6.7)
@@ -986,6 +1033,9 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  jose@6.2.18:
+    resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
+
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
 
@@ -1128,6 +1178,9 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  poseidon-lite@0.3.0:
+    resolution: {integrity: sha512-ilJj4MIve4uBEG7SrtPqUUNkvpJ/pLVbndxa0WvebcQqeIhe+h72JR4g0EvwchUzm9sOQDlOjiDNmRAgxNZl4A==}
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -1988,6 +2041,8 @@ snapshots:
       filelist: 1.0.6
       picocolors: 1.1.1
 
+  jose@6.2.18: {}
+
   jsonfile@6.2.1:
     dependencies:
       universalify: 2.0.1
@@ -2125,6 +2180,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  poseidon-lite@0.3.0: {}
 
   possible-typed-array-names@1.1.0: {}
 

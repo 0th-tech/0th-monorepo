@@ -11,7 +11,9 @@
     "fmt-check": "prettier --check src test"
   },
   "dependencies": {
+    "@0th/protocol": "workspace:*",
     "garaga": "catalog:",
+    "jose": "^6.2.12",
     "starknet": "catalog:"
   },
   "devDependencies": {

@@ -20,3 +20,7 @@ async function post<T>(url: string, input: unknown): Promise<T> {
 
 export const prove = async (serverUrl: string, input: Record<string, string>) =>
   (await post<{ proof: string[] }>(`${serverUrl}/prove`, input)).proof;
+
+// The salt is the dev's server's to derive, so knowing a user's sub is not enough to find their account
+export const fetchSalt = async (serverUrl: string, jwt: string) =>
+  BigInt((await post<{ salt: string }>(`${serverUrl}/salt`, { jwt })).salt);

@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { accountAddress, newSession, sessionAccount } from "@0th/starknet";
+import { GOOGLE_ISS } from "@0th/protocol";
+import {
+  type PendingLogin,
+  accountAddress,
+  finishLogin,
+  newLogin,
+  newSessionKey,
+  sessionAccount,
+} from "@0th/starknet";
 import {
   CallData,
   RpcProvider,
   cairo,
   ec,
   logger,
-  stark,
   type Account,
 } from "starknet";
 
@@ -20,15 +29,42 @@ function need(name: string) {
 }
 
 const rpcUrl = need("RPC_URL");
-const serverUrl = need("SERVER_URL");
 const provider = new RpcProvider({ nodeUrl: rpcUrl });
 const deployment = {
   verifierClassHash: need("VERIFIER_CLASS_HASH"),
   accountClassHash: need("ACCOUNT_CLASS_HASH"),
 };
+const config = {
+  clientId: "e2e.apps.googleusercontent.com", // must match GOOGLE_CLIENT_ID in compose.yaml
+  serverUrl: need("SERVER_URL"),
+};
+// The private half of the key that JWKS_URL in this directory's compose.yaml serves to the server
+const providerKey = crypto.createPrivateKey(
+  readFileSync(
+    new URL("../../../../circuit/fixtures/test_rsa_key.pem", import.meta.url),
+  ),
+);
 
 const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+
+function login(sub: string): PendingLogin {
+  const { nonce, ...pending } = newLogin({}, newSessionKey());
+  const now = Math.floor(Date.now() / 1000);
+
+  const b64 = (part: object) =>
+    Buffer.from(JSON.stringify(part)).toString("base64url");
+  const signed = `${b64({ alg: "RS256", kid: "e2e", typ: "JWT" })}.${b64({
+    iss: GOOGLE_ISS,
+    aud: config.clientId,
+    sub,
+    nonce,
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const seal = crypto.sign("sha256", Buffer.from(signed), providerKey);
+  return { ...pending, jwt: `${signed}.${seal.toString("base64url")}` };
+}
 
 const mint = (address: string) =>
   fetch(rpcUrl, {
@@ -64,27 +100,31 @@ const expiry = async (address: string, privateKey: string) => {
   return BigInt(value!);
 };
 
-test("a login proof deploys the account, and a second login registers inside a transfer", async () => {
-  const identity = BigInt(stark.randomAddress());
-  const address = accountAddress(deployment, identity);
+test("a user's logins land on one account: the first deploys it, the next registers in a transfer", async () => {
+  const sub = String(Date.now());
+  const first = await finishLogin(login(sub), config);
+  const address = accountAddress(deployment, first.identity);
   await mint(address);
 
   // The first transfer deploys the account, which registers the session from the proof
-  const first = await newSession(serverUrl, identity);
   const firstAccount = sessionAccount(provider, deployment, first);
   assert.equal((await transfer(firstAccount)).length, 3);
   assert.equal(
     BigInt(await provider.getClassHashAt(address)),
     BigInt(deployment.accountClassHash),
   );
-  assert.equal((await transfer(firstAccount)).length, 3);
 
-  // On an existing account, the next session's proof goes with its first transfer
-  const second = await newSession(serverUrl, identity);
+  // The same user logs in again: same account, and the new session's proof goes with its first transfer
+  const second = await finishLogin(login(sub), config);
+  assert.equal(second.identity, first.identity);
   const secondAccount = sessionAccount(provider, deployment, second);
   assert.ok((await transfer(secondAccount)).length > 3);
   assert.equal((await transfer(secondAccount)).length, 3);
 
   assert.equal(await expiry(address, first.privateKey), first.expiry);
   assert.equal(await expiry(address, second.privateKey), second.expiry);
+
+  // Another user gets another account
+  const other = await finishLogin(login(`${sub}0`), config);
+  assert.notEqual(accountAddress(deployment, other.identity), address);
 });

@@ -14,6 +14,7 @@
     "fmt-check": "prettier --check src test"
   },
   "dependencies": {
+    "@0th/sdk": "workspace:*",
     "starknet": "catalog:"
   },
   "devDependencies": {
