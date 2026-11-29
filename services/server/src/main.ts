@@ -53,7 +53,7 @@ serve(
         salt,
         0n,
       );
-      return { proof: await prove(circuit, input) };
+      return prove(circuit, input);
     },
     "/salt": async ({ jwt }) => {
       if (typeof jwt !== "string") throw new Error("jwt must be a string");

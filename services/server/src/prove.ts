@@ -67,7 +67,11 @@ export async function prove(circuit: Circuit, input: object) {
       readFile(file("proof.json"), "utf8"),
       readFile(file("public.json"), "utf8"),
     ]);
-    return toCalldata(circuit, JSON.parse(proof), JSON.parse(publicValues));
+    const values: string[] = JSON.parse(publicValues);
+    return {
+      proof: toCalldata(circuit, JSON.parse(proof), values),
+      identity: values[0]!,
+    };
   } finally {
     await rm(out, { recursive: true, force: true });
   }

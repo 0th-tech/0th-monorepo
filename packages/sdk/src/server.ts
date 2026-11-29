@@ -18,8 +18,8 @@ async function post<T>(url: string, input: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const prove = async (serverUrl: string, input: Record<string, string>) =>
-  (await post<{ proof: string[] }>(`${serverUrl}/prove`, input)).proof;
+export const prove = (serverUrl: string, input: Record<string, string>) =>
+  post<{ proof: string[]; identity: string }>(`${serverUrl}/prove`, input);
 
 // The salt is the dev's server's to derive, so knowing a user's sub is not enough to find their account
 export const fetchSalt = async (serverUrl: string, jwt: string) =>

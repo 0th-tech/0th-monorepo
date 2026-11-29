@@ -1,8 +1,10 @@
 import {
   type Session,
   accountAddress,
+  clearSession,
   finishLogin,
   pendingLogin,
+  resumeSession,
   sessionAccount,
   startLogin,
 } from "@0th/starknet";
@@ -39,6 +41,7 @@ const fail = (e: unknown) => {
 const seconds = (since: number) =>
   `${((performance.now() - since) / 1000).toFixed(1)}s`;
 const transferButton = document.getElementById("transfer") as HTMLButtonElement;
+const signOutButton = document.getElementById("sign-out") as HTMLButtonElement;
 
 let session: Session | undefined;
 let address = "";
@@ -52,16 +55,25 @@ async function balance(address: string) {
   return uint256.uint256ToBN({ low: low!, high: high! });
 }
 
-// Back from Google: the letter in the URL becomes a session, with nothing sent on chain
-async function finish() {
+function show(next: Session | undefined) {
+  session = next;
+  address = next ? accountAddress(deployment, next.identity) : "";
+  document.getElementById("account")!.textContent = next
+    ? `account ${address}`
+    : "";
+  transferButton.disabled = signOutButton.disabled = !next;
+}
+
+async function start() {
   const pending = pendingLogin();
-  if (!pending) return;
+  if (!pending) {
+    show(resumeSession());
+    if (session) say("session resumed");
+    return;
+  }
   const since = performance.now();
-  session = await finishLogin(pending, config);
-  address = accountAddress(deployment, session.identity);
+  show(await finishLogin(pending, config));
   say(`logged in, session key proved in ${seconds(since)}`);
-  document.getElementById("account")!.textContent = `account ${address}`;
-  transferButton.disabled = false;
 }
 
 async function transfer() {
@@ -93,4 +105,9 @@ async function transfer() {
 
 document.getElementById("login")!.onclick = () => startLogin(config);
 transferButton.onclick = transfer;
-finish().catch(fail);
+signOutButton.onclick = () => {
+  clearSession();
+  show(undefined);
+  say("signed out");
+};
+start().catch(fail);

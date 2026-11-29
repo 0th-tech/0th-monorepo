@@ -9,6 +9,7 @@ import {
   finishLogin,
   newLogin,
   newSessionKey,
+  resumeSession,
   sessionAccount,
 } from "@0th/starknet";
 import {
@@ -21,6 +22,14 @@ import {
 } from "starknet";
 
 logger.setLogLevel("ERROR");
+
+// Node has no localStorage of its own, so the sdk is given one backed by this map
+const stored = new Map<string, string>();
+globalThis.localStorage = {
+  getItem: (key) => stored.get(key) ?? null,
+  setItem: (key, value) => void stored.set(key, value),
+  removeItem: (key) => void stored.delete(key),
+} as Storage;
 
 function need(name: string) {
   const value = process.env[name];
@@ -119,7 +128,10 @@ test("a user's logins land on one account: the first deploys it, the next regist
   assert.equal(second.identity, first.identity);
   const secondAccount = sessionAccount(provider, deployment, second);
   assert.ok((await transfer(secondAccount)).length > 3);
-  assert.equal((await transfer(secondAccount)).length, 3);
+
+  // After a reload, the stored session signs without its proof, since its key is registered
+  const resumed = sessionAccount(provider, deployment, resumeSession()!);
+  assert.equal((await transfer(resumed)).length, 3);
 
   assert.equal(await expiry(address, first.privateKey), first.expiry);
   assert.equal(await expiry(address, second.privateKey), second.expiry);

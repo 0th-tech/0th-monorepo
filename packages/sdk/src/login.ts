@@ -1,6 +1,7 @@
 import { claims, identityHash, loginNonce } from "@0th/protocol";
 import { type PendingLogin, redirectToGoogle } from "./google.ts";
 import { fetchSalt, prove } from "./server.ts";
+import { storeSession } from "./session.ts";
 
 const HOUR = 3600;
 const MAX_SESSION = 30 * 24 * HOUR;
@@ -70,11 +71,24 @@ export async function finishLogin(
   );
   const identity = identityHash(aud, sub, await fetchSalt(serverUrl, jwt));
 
-  const proof = await prove(serverUrl, {
+  const proved = await prove(serverUrl, {
     jwt,
     session_key: String(sessionKey.publicKey),
     expiry: String(expiry),
     secret: String(secret),
   });
-  return { identity, privateKey: sessionKey.privateKey, expiry, proof };
+  // The circuit and packages/protocol each build the identity, and must agree on the address
+  if (BigInt(proved.identity) !== identity)
+    throw new Error(
+      `identity differs: computed ${identity}, proved ${proved.identity}`,
+    );
+
+  const session = {
+    identity,
+    privateKey: sessionKey.privateKey,
+    expiry,
+    proof: proved.proof,
+  };
+  storeSession(session);
+  return session;
 }
