@@ -1,25 +1,30 @@
-.PHONY: image build release test typecheck fmt fmt-check clean fclean
+.PHONY: image build input release test typecheck fmt fmt-check clean fclean
 
 IMAGE = 0th-circuit
 
 image:
 	docker build --platform linux/amd64 -q -t $(IMAGE) - < Dockerfile > /dev/null
 
-RUN = docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/work $(IMAGE)
+# The repo's root is mounted, since circomlib is a pnpm link into its node_modules
+RUN = docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(abspath ..)":/work \
+	-w /work/circuit $(IMAGE)
 
 SNARKJS = pnpm exec snarkjs
 
 # The r1cs and both witness generators need the same -O level, or the signal order won't match
 target/login.r1cs target/login_js/login.wasm target/login_cpp/login.cpp &: src/login.circom | image
 	mkdir -p target
-	$(RUN) circom src/login.circom --r1cs --wasm --c --O2 -o target
+	$(RUN) circom src/login.circom --r1cs --wasm --c --O2 -l node_modules -o target
 
 build: target/login.r1cs
 
-# The 8 below allows a circuit of up to 2^8 = 256 constraints
+input:
+	node scripts/input.ts
+
+# The 10 below allows a circuit of up to 2^10 = 1024 constraints
 target/pot.ptau:
 	mkdir -p target
-	$(SNARKJS) powersoftau new bn128 8 target/pot_0.ptau
+	$(SNARKJS) powersoftau new bn128 10 target/pot_0.ptau
 	$(SNARKJS) powersoftau contribute target/pot_0.ptau target/pot_1.ptau -e="$$(openssl rand -hex 32)"
 	$(SNARKJS) powersoftau prepare phase2 target/pot_1.ptau $@
 

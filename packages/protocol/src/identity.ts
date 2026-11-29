@@ -17,21 +17,31 @@ function pack(text: Uint8Array, fields: number) {
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
-// Must match the circuit's identity hash: a change moves every account's address.
-// Lengths are hashed in bytes, so "123" and "1230" give different hashes
-export function identityHash(aud: string, sub: string, salt: bigint) {
+// aud and sub as the circuit hashes them. Lengths are in bytes, so "123" and "1230" pack apart
+export function packClaims(aud: string, sub: string) {
   const audBytes = utf8(aud);
   const subBytes = utf8(sub);
   if (audBytes.length > 31 * AUD_FIELDS)
     throw new Error(`aud too long: ${aud}`);
   if (subBytes.length > 31 * SUB_FIELDS)
     throw new Error(`sub too long: ${sub}`);
+  return {
+    aud: pack(audBytes, AUD_FIELDS),
+    audLength: BigInt(audBytes.length),
+    sub: pack(subBytes, SUB_FIELDS),
+    subLength: BigInt(subBytes.length),
+  };
+}
+
+// Must match the circuit's identity hash: a change moves every account's address
+export function identityHash(aud: string, sub: string, salt: bigint) {
+  const claims = packClaims(aud, sub);
   return poseidon9([
     ...pack(utf8(GOOGLE_ISS), 1),
-    ...pack(audBytes, AUD_FIELDS),
-    BigInt(audBytes.length),
-    ...pack(subBytes, SUB_FIELDS),
-    BigInt(subBytes.length),
+    ...claims.aud,
+    claims.audLength,
+    ...claims.sub,
+    claims.subLength,
     salt,
   ]);
 }

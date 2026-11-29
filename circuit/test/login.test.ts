@@ -24,3 +24,9 @@ test("the circuit proves the fixture input to the release's public values", asyn
   assert.deepEqual(values, publicValues);
   assert.ok(await snarkjs.wtns.check(R1CS, wtns));
 });
+
+test("the circuit refuses a letter whose nonce names another session", async () => {
+  await assert.rejects(
+    snarkjs.wtns.calculate({ ...input, nonce: "1" }, WASM, { type: "mem" }),
+  );
+});

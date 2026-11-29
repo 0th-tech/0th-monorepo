@@ -128,3 +128,16 @@ test("a user's logins land on one account: the first deploys it, the next regist
   const other = await finishLogin(login(`${sub}0`), config);
   assert.notEqual(accountAddress(deployment, other.identity), address);
 });
+
+test("a proof made from one user's letter is refused by another user's account", async () => {
+  const sub = String(Date.now());
+  const user = await finishLogin(login(sub), config);
+  const victim = await finishLogin(login(`${sub}0`), config);
+  await mint(accountAddress(deployment, victim.identity));
+
+  const forged = { ...user, identity: victim.identity };
+  await assert.rejects(
+    transfer(sessionAccount(provider, deployment, forged)),
+    /wrong identity/,
+  );
+});

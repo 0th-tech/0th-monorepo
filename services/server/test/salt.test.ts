@@ -44,8 +44,10 @@ test("saltFrom gives each seed, dapp and user its own salt", () => {
   assert.notEqual(saltFrom("seed", CLIENT_ID, "other user"), salt);
 });
 
-test("readLetter returns the sub of a letter the provider signed", async () => {
-  assert.equal(await readLetter(keys, CLIENT_ID, await letter()), SUB);
+test("readLetter returns the claims of a letter the provider signed", async () => {
+  const { sub } = await readLetter(keys, CLIENT_ID, await letter());
+
+  assert.equal(sub, SUB);
 });
 
 const refused = [

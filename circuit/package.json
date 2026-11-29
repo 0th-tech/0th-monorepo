@@ -6,11 +6,13 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "fmt": "prettier --write test",
-    "fmt-check": "prettier --check test"
+    "fmt": "prettier --write scripts test",
+    "fmt-check": "prettier --check scripts test"
   },
   "devDependencies": {
+    "@0th/protocol": "workspace:*",
     "@types/node": "catalog:",
+    "circomlib": "2.0.5",
     "prettier": "catalog:",
     "snarkjs": "catalog:",
     "typescript": "catalog:"

@@ -258,9 +258,15 @@ importers:
 
   circuit:
     devDependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      circomlib:
+        specifier: 2.0.5
+        version: 2.0.5
       prettier:
         specifier: 'catalog:'
         version: 3.10.1
@@ -812,6 +818,9 @@ packages:
   circom_runtime@0.1.28:
     resolution: {integrity: sha512-ACagpQ7zBRLKDl5xRZ4KpmYIcZDUjOiNRuxvXLqhnnlLSVY1Dbvh73TI853nqoR0oEbihtWmMSjgc5f+pXf/jQ==}
     hasBin: true
+
+  circomlib@2.0.5:
+    resolution: {integrity: sha512-O7NQ8OS+J4eshBuoy36z/TwQU0YHw8W3zxZcs4hVwpEll3e4hDm3mgkIPqItN8FDeLEKZFK3YeT/+k8TiLF3/A==}
 
   cliui@8.0.1:
     resolution: {integrity: sha512-BSeNnyus75C4//NQ9gQt1/csTXyo/8Sb+afLAkzAptFuMsod9HFokGNudZpi/oQV73hnVK+sR+5PVRMd+Dr7YQ==}
@@ -1789,6 +1798,8 @@ snapshots:
   circom_runtime@0.1.28:
     dependencies:
       ffjavascript: 0.3.1
+
+  circomlib@2.0.5: {}
 
   cliui@8.0.1:
     dependencies:

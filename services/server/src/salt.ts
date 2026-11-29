@@ -2,7 +2,7 @@ import { hkdfSync } from "node:crypto";
 import { GOOGLE_ISS } from "@0th/protocol";
 import { type JWTVerifyGetKey, jwtVerify } from "jose";
 
-// Returns the letter's sub after checking its seal, issuer, client id and expiry
+// Returns the claims a login needs after checking the letter's seal, issuer, client id and expiry
 export async function readLetter(
   keys: JWTVerifyGetKey,
   clientId: string,
@@ -12,8 +12,9 @@ export async function readLetter(
     issuer: GOOGLE_ISS,
     audience: clientId,
   });
-  if (typeof payload.sub !== "string") throw new Error("letter has no sub");
-  return payload.sub;
+  const { sub, nonce, iat } = payload;
+  if (typeof sub !== "string") throw new Error("letter has no sub");
+  return { sub, nonce, iat };
 }
 
 // iss and the client id give each provider and dapp their own salts from one seed.

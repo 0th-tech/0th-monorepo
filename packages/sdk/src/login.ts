@@ -70,13 +70,11 @@ export async function finishLogin(
   );
   const identity = identityHash(aud, sub, await fetchSalt(serverUrl, jwt));
 
-  // The toy login circuit takes these values as they are given
   const proof = await prove(serverUrl, {
-    identity: String(identity),
-    key_hash: "0",
-    iat: String(Math.floor(Date.now() / 1000)),
+    jwt,
     session_key: String(sessionKey.publicKey),
     expiry: String(expiry),
+    secret: String(secret),
   });
   return { identity, privateKey: sessionKey.privateKey, expiry, proof };
 }
