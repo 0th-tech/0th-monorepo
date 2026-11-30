@@ -4,3 +4,9 @@ target/
 
 .env.*
 chains/*/deployments/devnet.env
+
+# The proving key and witness generator: make -C circuit prover downloads them
+circuit/release/login.zkey
+circuit/release/login-witness
+circuit/release/login-witness.dat
+circuit/release/*.part

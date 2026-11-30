@@ -1,6 +1,11 @@
-.PHONY: image build input release test typecheck fmt fmt-check clean fclean
+.PHONY: image build input release prover test typecheck fmt fmt-check clean fclean
 
 IMAGE = 0th-circuit
+
+# The proving key and witness generator are over GitHub's file size limit, so they are the assets of
+# a GitHub release named after the proving key's hash
+PROVER_TAG = circuit-$$(awk '$$2 == "login.zkey" { print substr($$1, 1, 12) }' release/prover.b2sum)
+PROVER_URL = https://github.com/0th-tech/0th-monorepo/releases/download/$(PROVER_TAG)
 
 image:
 	docker build --platform linux/amd64 -q -t $(IMAGE) - < Dockerfile > /dev/null
@@ -43,6 +48,19 @@ release: target/login.r1cs target/login_cpp/login.cpp target/pot.ptau
 	$(RUN) release/login-witness fixtures/input.json target/fixture.wtns
 	$(SNARKJS) groth16 prove release/login.zkey target/fixture.wtns release/proof.json release/public.json
 	$(SNARKJS) groth16 verify release/vk.json release/public.json release/proof.json
+	cd release && b2sum login.zkey login-witness login-witness.dat > prover.b2sum
+	@echo "Attach release/login.zkey, release/login-witness and release/login-witness.dat to a GitHub release tagged $(PROVER_TAG)"
+
+# Downloads each file of prover.b2sum that is missing or does not match its hash
+prover:
+	while read -r hash file; do \
+		echo "$$hash  release/$$file" | b2sum --quiet -c >/dev/null 2>&1 && continue; \
+		curl -fsSL -o release/$$file.part "$(PROVER_URL)/$$file" \
+			&& echo "$$hash  release/$$file.part" | b2sum --quiet -c \
+			&& mv release/$$file.part release/$$file \
+			|| { rm -f release/$$file.part; exit 1; }; \
+	done < release/prover.b2sum
+	chmod +x release/login-witness
 
 test: build
 	cd target && b2sum --quiet -c ../release/login.r1cs.b2sum

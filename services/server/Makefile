@@ -3,6 +3,7 @@
 IMAGE = 0th-server
 
 image:
+	$(MAKE) -C ../../circuit prover
 	docker build -f Dockerfile -t $(IMAGE) ../..
 
 test:
