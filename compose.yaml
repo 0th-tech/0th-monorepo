@@ -1,6 +1,6 @@
 services:
   devnet:
-    image: starknetfoundation/starknet-devnet-rs:0.11.0
+    image: starknetfoundation/starknet-devnet-rs:0.12.0
     network_mode: host
     command: [--seed, "0", --port, "${DEVNET_PORT:-}"]
     healthcheck:
