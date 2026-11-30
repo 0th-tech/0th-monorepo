@@ -20,6 +20,7 @@ function need(name: string) {
 const provider = new RpcProvider({ nodeUrl: need("VITE_RPC_URL") });
 const deployment = {
   verifierClassHash: need("VITE_VERIFIER_CLASS_HASH"),
+  registryAddress: need("VITE_REGISTRY_ADDRESS"),
   accountClassHash: need("VITE_ACCOUNT_CLASS_HASH"),
 };
 const config = {

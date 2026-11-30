@@ -1,0 +1,8 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!services/key-sync/package.json
+!services/key-sync/src
+!packages/protocol/package.json
+!packages/protocol/src

@@ -1,5 +1,5 @@
-import { loginInputs, loginNonce } from "@0th/protocol";
-import { createRemoteJWKSet } from "jose";
+import { keyHash, loginInputs, loginNonce } from "@0th/protocol";
+import { createRemoteJWKSet, exportJWK } from "jose";
 import { loadCircuit, prove } from "./prove.ts";
 import { readLetter, saltFrom } from "./salt.ts";
 import { need, serve } from "./serve.ts";
@@ -47,11 +47,12 @@ serve(
 
       const { sub, iat } = letter;
       const salt = saltFrom(seed, clientId, sub);
+      // The account asks the registry for the key that sealed the letter
       const input = loginInputs(
         { aud: clientId, sub, nonce, iat },
         session,
         salt,
-        0n,
+        keyHash(await exportJWK(letter.key)),
       );
       return prove(circuit, input);
     },

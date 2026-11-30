@@ -328,6 +328,25 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  services/key-sync:
+    dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      starknet:
+        specifier: 'catalog:'
+        version: 10.8.0(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   services/server:
     dependencies:
       '@0th/protocol':

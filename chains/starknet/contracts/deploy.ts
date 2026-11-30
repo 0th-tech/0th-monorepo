@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   Account,
+  CallData,
+  RpcError,
   RpcProvider,
+  hash,
   logger,
   type CairoAssembly,
   type CompiledSierra,
@@ -40,6 +43,28 @@ async function declare(contract: CompiledSierra, casm: CairoAssembly) {
   return class_hash;
 }
 
+async function deployOnce(classHash: string, constructorCalldata: string[]) {
+  const address = hash.calculateContractAddressFromHash(
+    0,
+    classHash,
+    constructorCalldata,
+    0,
+  );
+  const deployed = await provider.getClassHashAt(address).catch((e) => {
+    if (e instanceof RpcError && e.isType("CONTRACT_NOT_FOUND"))
+      return undefined;
+    throw e;
+  });
+  if (deployed) return address;
+  const { contract_address } = await deployer.deployContract({
+    classHash,
+    constructorCalldata,
+    salt: "0x0",
+    unique: false,
+  });
+  return contract_address;
+}
+
 // Garaga's MSM class, which Sepolia and mainnet already hold and a devnet gets from the copy in garaga/
 const msm = read("garaga/msm.contract_class.json");
 const msmClass = await declare(
@@ -56,12 +81,20 @@ const verifierClass = await declare(
     "target/release/verifier_Groth16VerifierBN254.compiled_contract_class.json",
   ),
 );
+
+const registryAddress = await deployOnce(
+  await declare(
+    read("target/release/registry_Registry.contract_class.json"),
+    read("target/release/registry_Registry.compiled_contract_class.json"),
+  ),
+  CallData.compile([need("REGISTRY_ADMIN_ADDRESS")]),
+);
 // Each account deploys itself, so only its class is declared here
 const accountClass = await declare(
   read("target/release/account_Account.contract_class.json"),
   read("target/release/account_Account.compiled_contract_class.json"),
 );
 
-const lines = `VERIFIER_CLASS_HASH=${verifierClass}\nACCOUNT_CLASS_HASH=${accountClass}\n`;
+const lines = `VERIFIER_CLASS_HASH=${verifierClass}\nREGISTRY_ADDRESS=${registryAddress}\nACCOUNT_CLASS_HASH=${accountClass}\n`;
 writeFileSync(deployment, lines);
 console.log(lines.trim());

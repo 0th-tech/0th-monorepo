@@ -19,8 +19,12 @@ pub const SESSION_PRIVKEY: felt252 = 0x1234567890abcdef;
 
 pub const TX_HASH: felt252 = 'TX_HASH';
 
+pub const REGISTRY: ContractAddress = 'registry'.try_into().unwrap();
+pub const REGISTRY_ADMIN: ContractAddress = 'registry admin'.try_into().unwrap();
+
 // Public values of the circuit, by position
 pub const IDENTITY_INPUT: u32 = 0;
+pub const KEY_HASH_INPUT: u32 = 1;
 pub const SESSION_KEY_INPUT: u32 = 3;
 
 // Garaga's Groth16 calldata starts with the proof's three points (A, B, C as u384 coordinates),
@@ -34,6 +38,7 @@ pub trait IDeployValidator<T> {
         class_hash: felt252,
         contract_address_salt: felt252,
         verifier_class: ClassHash,
+        registry: ContractAddress,
         identity_hash: u256,
     ) -> felt252;
 }

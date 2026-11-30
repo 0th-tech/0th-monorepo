@@ -12,11 +12,16 @@ import type { Session } from "@0th/sdk";
 
 export type Deployment = {
   verifierClassHash: string;
+  registryAddress: string;
   accountClassHash: string;
 };
 
 const constructorCalldata = (deployment: Deployment, identity: bigint) =>
-  CallData.compile([deployment.verifierClassHash, cairo.uint256(identity)]);
+  CallData.compile([
+    deployment.verifierClassHash,
+    deployment.registryAddress,
+    cairo.uint256(identity),
+  ]);
 
 // Salt 0 and no deployer: the same address whoever deploys the account
 export const accountAddress = (deployment: Deployment, identity: bigint) =>

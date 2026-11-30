@@ -17,13 +17,18 @@ pub mod Account {
     use openzeppelin_introspection::src5::SRC5Component;
     use openzeppelin_utils::execution::execute_calls;
 
+    // Registry
+    use registry::registry::{IKeyRegistryDispatcher, IKeyRegistryDispatcherTrait};
+
     // Starknet
     use starknet::account::Call;
     use starknet::storage::{
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
         StoragePointerWriteAccess,
     };
-    use starknet::{ClassHash, get_block_timestamp, get_caller_address, get_tx_info};
+    use starknet::{
+        ClassHash, ContractAddress, get_block_timestamp, get_caller_address, get_tx_info,
+    };
 
     // Verifier
     use verifier::groth16_verifier::{
@@ -33,8 +38,12 @@ pub mod Account {
 
     // The login proof's public values, in order: identity, key hash, iat, session key, expiry
     const IDENTITY_INPUT: usize = 0;
+    const KEY_HASH_INPUT: usize = 1;
     const SESSION_KEY_INPUT: usize = 3;
     const EXPIRY_INPUT: usize = 4;
+
+    // A refused session reads as expired and its key cannot register again
+    const REFUSED: u64 = 1;
 
     component!(path: SRC5Component, storage: src5, event: SRC5Event);
 
@@ -47,8 +56,11 @@ pub mod Account {
         #[substorage(v0)]
         src5: SRC5Component::Storage,
         verifier_class: ClassHash,
+        registry: ContractAddress,
         identity_hash: u256, // H(iss, aud, sub, salt), BN254 field element
         sessions: Map<felt252, u64>,
+        // A pending session's provider key hash, cleared once the registry confirms it
+        pending: Map<felt252, u256>,
     }
 
     #[event]
@@ -67,10 +79,16 @@ pub mod Account {
     }
 
     #[constructor]
-    fn constructor(ref self: ContractState, verifier_class: ClassHash, identity_hash: u256) {
+    fn constructor(
+        ref self: ContractState,
+        verifier_class: ClassHash,
+        registry: ContractAddress,
+        identity_hash: u256,
+    ) {
         self.src5.register_interface(ISRC6_ID);
 
         self.verifier_class.write(verifier_class);
+        self.registry.write(registry);
         self.identity_hash.write(identity_hash);
     }
 
@@ -93,6 +111,7 @@ pub mod Account {
         class_hash: felt252,
         contract_address_salt: felt252,
         verifier_class: ClassHash,
+        registry: ContractAddress,
         identity_hash: u256,
     ) -> felt252 {
         validate_transaction(ref self)
@@ -103,8 +122,10 @@ pub mod Account {
         self: @ContractState, hash: felt252, signature: Array<felt252>,
     ) -> felt252 {
         let signature = signature.span();
+        // A session signs messages only once the registry confirmed its provider key
         let valid = signature.len() == 3
             && live_session(self, *signature[0])
+            && self.pending.read(*signature[0]) == 0
             && signed_by_session(hash, signature);
         if valid {
             starknet::VALIDATED
@@ -114,9 +135,21 @@ pub mod Account {
     }
 
     #[external(v0)]
-    fn __execute__(self: @ContractState, calls: Array<Call>) {
+    fn __execute__(ref self: ContractState, calls: Array<Call>) {
         assert(get_caller_address().is_zero(), 'invalid caller');
         assert(is_tx_version_valid(), 'invalid tx version');
+
+        let session_key = *get_tx_info().unbox().signature[0];
+        let key_hash = self.pending.read(session_key);
+        if key_hash != 0 {
+            self.pending.write(session_key, 0);
+            // Validation may not call another contract, so the registry is asked here
+            let registry = IKeyRegistryDispatcher { contract_address: self.registry.read() };
+            if !registry.is_key(key_hash) {
+                self.sessions.write(session_key, REFUSED);
+                return;
+            }
+        }
 
         execute_calls(calls.span());
     }
@@ -136,7 +169,8 @@ pub mod Account {
         starknet::VALIDATED
     }
 
-    // Runs in validation, before any fee is charged, so a false proof costs nothing
+    // Runs in validation, before any fee is charged, so a proof refused here costs nothing.
+    // The session stays pending until the registry confirms its provider key in execution
     fn register_session(ref self: ContractState, session_key: felt252, proof: Span<felt252>) {
         // Validation may not call another contract, so the verifier's code runs as a library call
         let inputs = IGroth16VerifierBN254LibraryDispatcher {
@@ -148,6 +182,11 @@ pub mod Account {
         assert(*inputs[IDENTITY_INPUT] == self.identity_hash.read(), 'wrong identity');
         assert(*inputs[SESSION_KEY_INPUT] == session_key.into(), 'wrong session key');
 
+        // A session is pending while its key hash is stored, so a key hash of 0 would skip the
+        // registry. No provider key hashes to 0
+        let key_hash = *inputs[KEY_HASH_INPUT];
+        assert(key_hash != 0, 'unknown provider key');
+
         // An expiry past u64 is past any block time plus MAX_SESSION
         let expiry: u64 = (*inputs[EXPIRY_INPUT]).try_into().expect('session too long');
         let now = get_block_timestamp();
@@ -158,6 +197,7 @@ pub mod Account {
         assert(self.sessions.read(session_key) == 0, 'session already registered');
 
         self.sessions.write(session_key, expiry);
+        self.pending.write(session_key, key_hash);
         self.emit(SessionRegistered { session_key, expiry });
     }
 

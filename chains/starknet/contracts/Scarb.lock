@@ -9,6 +9,7 @@ dependencies = [
  "openzeppelin_interfaces",
  "openzeppelin_introspection",
  "openzeppelin_utils",
+ "registry",
  "snforge_std",
  "verifier",
 ]
@@ -24,6 +25,16 @@ version = "1.1.0"
 source = "git+https://github.com/keep-starknet-strange/garaga.git?tag=v1.1.0#307c00af4a7f08653123d1ec9a6edae81f288260"
 dependencies = [
  "corelib_imports",
+]
+
+[[package]]
+name = "openzeppelin_access"
+version = "4.0.1"
+source = "registry+https://scarbs.xyz/"
+checksum = "sha256:a543c537fffbaecf8a5110e7ccd442398279b01821cc336d13d755693a285458"
+dependencies = [
+ "openzeppelin_interfaces",
+ "openzeppelin_introspection",
 ]
 
 [[package]]
@@ -59,6 +70,15 @@ source = "registry+https://scarbs.xyz/"
 checksum = "sha256:a72fa07988980781999dde2fe3a9ffe2c7a537ed0590795718aeaae3054be95f"
 dependencies = [
  "openzeppelin_interfaces",
+]
+
+[[package]]
+name = "registry"
+version = "0.1.0"
+dependencies = [
+ "openzeppelin_access",
+ "openzeppelin_introspection",
+ "snforge_std",
 ]
 
 [[package]]

@@ -9,6 +9,7 @@ openzeppelin_account = "4.0.1"
 openzeppelin_interfaces = "2.2.0"
 openzeppelin_introspection = "4.0.1"
 openzeppelin_utils = "2.2.0"
+registry = { path = "../registry" }
 verifier = { path = "../verifier" }
 
 [dev-dependencies]
@@ -17,7 +18,10 @@ assert_macros = "2.22.0"
 
 [[target.starknet-contract]]
 casm = true
-build-external-contracts = ["verifier::groth16_verifier::Groth16VerifierBN254"]
+build-external-contracts = [
+    "registry::registry::Registry",
+    "verifier::groth16_verifier::Groth16VerifierBN254",
+]
 
 [scripts]
 test.workspace = true

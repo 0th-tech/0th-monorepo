@@ -18,6 +18,7 @@ import {
   cairo,
   ec,
   logger,
+  shortString,
   type Account,
 } from "starknet";
 
@@ -41,6 +42,7 @@ const rpcUrl = need("RPC_URL");
 const provider = new RpcProvider({ nodeUrl: rpcUrl });
 const deployment = {
   verifierClassHash: need("VERIFIER_CLASS_HASH"),
+  registryAddress: need("REGISTRY_ADDRESS"),
   accountClassHash: need("ACCOUNT_CLASS_HASH"),
 };
 const config = {
@@ -109,6 +111,21 @@ const expiry = async (address: string, privateKey: string) => {
   return BigInt(value!);
 };
 
+// is_valid_signature accepts a session only after the registry confirmed its provider key
+async function confirmed(address: string, privateKey: string) {
+  const hash = "0x123";
+  const { r, s } = ec.starkCurve.sign(hash, privateKey);
+  const [result] = await provider.callContract({
+    contractAddress: address,
+    entrypoint: "is_valid_signature",
+    calldata: CallData.compile([
+      hash,
+      [ec.starkCurve.getStarkKey(privateKey), r, s],
+    ]),
+  });
+  return BigInt(result!) === BigInt(shortString.encodeShortString("VALID"));
+}
+
 test("a user's logins land on one account: the first deploys it, the next registers in a transfer", async () => {
   const sub = String(Date.now());
   const first = await finishLogin(login(sub), config);
@@ -135,6 +152,8 @@ test("a user's logins land on one account: the first deploys it, the next regist
 
   assert.equal(await expiry(address, first.privateKey), first.expiry);
   assert.equal(await expiry(address, second.privateKey), second.expiry);
+  assert.ok(await confirmed(address, first.privateKey));
+  assert.ok(await confirmed(address, second.privateKey));
 
   // Another user gets another account
   const other = await finishLogin(login(`${sub}0`), config);

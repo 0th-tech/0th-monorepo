@@ -1,0 +1,25 @@
+[package]
+name = "registry"
+version = "0.1.0"
+edition = "2024_07"
+
+[dependencies]
+starknet = "2.22.0"
+openzeppelin_access = "4.0.1"
+openzeppelin_introspection = "4.0.1"
+
+[dev-dependencies]
+snforge_std = "0.64.1"
+assert_macros = "2.22.0"
+
+[[target.starknet-contract]]
+casm = true
+
+# The account imports the registry's interface
+[lib]
+
+[scripts]
+test.workspace = true
+
+[tool]
+scarb.workspace = true

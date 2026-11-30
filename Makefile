@@ -21,7 +21,8 @@ devnet:
 
 up:
 	$(MAKE) -C services/server image
-	$(COMPOSE) up -d --wait server
+	$(MAKE) -C services/key-sync image
+	$(COMPOSE) up -d --wait server key-sync
 
 down:
 	$(COMPOSE) down
@@ -57,6 +58,7 @@ test:
 	$(MAKE) -C chains/starknet/contracts test
 	$(MAKE) -C chains/starknet/sdk test
 	$(MAKE) -C services/server test
+	$(MAKE) -C services/key-sync test
 
 typecheck:
 	$(MAKE) -C circuit typecheck
@@ -66,6 +68,7 @@ typecheck:
 	$(MAKE) -C chains/starknet/sdk typecheck
 	$(MAKE) -C chains/starknet/e2e typecheck
 	$(MAKE) -C services/server typecheck
+	$(MAKE) -C services/key-sync typecheck
 	$(MAKE) -C examples/demo typecheck
 
 fmt:
@@ -76,6 +79,7 @@ fmt:
 	$(MAKE) -C chains/starknet/sdk fmt
 	$(MAKE) -C chains/starknet/e2e fmt
 	$(MAKE) -C services/server fmt
+	$(MAKE) -C services/key-sync fmt
 	$(MAKE) -C examples/demo fmt
 
 fmt-check:
@@ -86,6 +90,7 @@ fmt-check:
 	$(MAKE) -C chains/starknet/sdk fmt-check
 	$(MAKE) -C chains/starknet/e2e fmt-check
 	$(MAKE) -C services/server fmt-check
+	$(MAKE) -C services/key-sync fmt-check
 	$(MAKE) -C examples/demo fmt-check
 
 clean:

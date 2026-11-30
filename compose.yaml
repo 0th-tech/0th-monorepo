@@ -34,3 +34,16 @@ services:
         ]
       interval: 1s
       retries: 60
+
+  key-sync:
+    image: 0th-key-sync
+    network_mode: host
+    env_file:
+      - chains/starknet/networks/${NETWORK:-devnet}.env
+      - chains/starknet/deployments/${NETWORK:-devnet}.env
+      - path: services/key-sync/.env.${NETWORK:-devnet}
+        required: false
+    healthcheck:
+      test: [CMD, test, -f, /tmp/healthy]
+      interval: 1s
+      retries: 60

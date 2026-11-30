@@ -5,14 +5,18 @@ import { SessionSigner, accountAddress } from "../src/account.ts";
 
 test("accountAddress gives the address an account deploys to", () => {
   const address = accountAddress(
-    { verifierClassHash: "0x2", accountClassHash: "0x3" },
+    {
+      verifierClassHash: "0x2",
+      registryAddress: "0x4",
+      accountClassHash: "0x3",
+    },
     5n,
   );
 
   // A change of this value moves every account to another address
   assert.equal(
     BigInt(address),
-    0x23413d279f7622fd94059ea8660550db86ec77fe69495e12b96a90332d051e4n,
+    0x447c7c3cc91a7fdd6fb593325556ce2304308f972960616557d6ff5996f1722n,
   );
 });
 

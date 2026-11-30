@@ -53,6 +53,13 @@ jobs:
       # The image builds only if the release's witness generator and proving key fit its vk.json
       - run: make -C services/server image
 
+  key-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/node
+      - run: make -C services/key-sync test typecheck fmt-check
+
   demo:
     runs-on: ubuntu-latest
     steps:

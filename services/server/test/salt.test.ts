@@ -44,10 +44,11 @@ test("saltFrom gives each seed, dapp and user its own salt", () => {
   assert.notEqual(saltFrom("seed", CLIENT_ID, "other user"), salt);
 });
 
-test("readLetter returns the claims of a letter the provider signed", async () => {
-  const { sub } = await readLetter(keys, CLIENT_ID, await letter());
+test("readLetter returns the claims of a letter the provider signed, and its key", async () => {
+  const { sub, key } = await readLetter(keys, CLIENT_ID, await letter());
 
   assert.equal(sub, SUB);
+  assert.deepEqual(await exportJWK(key), await exportJWK(provider.publicKey));
 });
 
 const refused = [
