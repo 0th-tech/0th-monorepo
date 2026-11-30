@@ -49,23 +49,28 @@ const config = {
   clientId: "e2e.apps.googleusercontent.com", // must match GOOGLE_CLIENT_ID in compose.yaml
   serverUrl: need("SERVER_URL"),
 };
-// The private half of the key that JWKS_URL in this directory's compose.yaml serves to the server
-const providerKey = crypto.createPrivateKey(
-  readFileSync(
-    new URL("../../../../circuit/fixtures/test_rsa_key.pem", import.meta.url),
-  ),
-);
+const pem = (path: string) =>
+  crypto.createPrivateKey(readFileSync(new URL(path, import.meta.url)));
+// The private halves of the keys that JWKS_URL in this directory's compose.yaml serves to the
+// server, by kid. key-sync puts only e2e in the registry
+const providerKeys = {
+  e2e: pem("../../../../circuit/fixtures/test_rsa_key.pem"),
+  unregistered: pem("../unregistered_rsa_key.pem"),
+};
 
 const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 
-function login(sub: string): PendingLogin {
+function login(
+  sub: string,
+  kid: keyof typeof providerKeys = "e2e",
+): PendingLogin {
   const { nonce, ...pending } = newLogin({}, newSessionKey());
   const now = Math.floor(Date.now() / 1000);
 
   const b64 = (part: object) =>
     Buffer.from(JSON.stringify(part)).toString("base64url");
-  const signed = `${b64({ alg: "RS256", kid: "e2e", typ: "JWT" })}.${b64({
+  const signed = `${b64({ alg: "RS256", kid, typ: "JWT" })}.${b64({
     iss: GOOGLE_ISS,
     aud: config.clientId,
     sub,
@@ -73,7 +78,7 @@ function login(sub: string): PendingLogin {
     iat: now,
     exp: now + 3600,
   })}`;
-  const seal = crypto.sign("sha256", Buffer.from(signed), providerKey);
+  const seal = crypto.sign("sha256", Buffer.from(signed), providerKeys[kid]);
   return { ...pending, jwt: `${signed}.${seal.toString("base64url")}` };
 }
 
@@ -170,5 +175,28 @@ test("a proof made from one user's letter is refused by another user's account",
   await assert.rejects(
     transfer(sessionAccount(provider, deployment, forged)),
     /wrong identity/,
+  );
+});
+
+test("a letter sealed by a key the registry does not hold is refused on chain", async () => {
+  const user = await finishLogin(
+    login(String(Date.now()), "unregistered"),
+    config,
+  );
+  const address = accountAddress(deployment, user.identity);
+  await mint(address);
+
+  // The server proves the letter, and the account refuses its key in the first transfer
+  await assert.rejects(
+    transfer(sessionAccount(provider, deployment, user)),
+    /login refused/,
+  );
+  assert.equal(await expiry(address, user.privateKey), 1n);
+  assert.ok(!(await confirmed(address, user.privateKey)));
+
+  // After a reload, the stored session is refused again
+  await assert.rejects(
+    transfer(sessionAccount(provider, deployment, resumeSession()!)),
+    /login refused/,
   );
 });

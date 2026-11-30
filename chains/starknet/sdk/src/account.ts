@@ -44,12 +44,26 @@ export class SessionSigner extends Signer {
 
 type Signed = { signature?: Parameters<typeof stark.formatSignature>[0] };
 
+// The account writes this expiry for a session whose provider key the registry refused
+const REFUSED = 1n;
+
+class LoginRefused extends Error {
+  constructor() {
+    super(
+      "login refused: the key registry does not hold the provider key that signed the login",
+    );
+  }
+}
+
 // Sends the login proof with the session's first transaction
 class SessionAccount extends Account {
   #classHash: string;
   #constructorCalldata: string[];
   #unsentProof: string[] | undefined;
   #checked = false;
+  // Each SessionAccount waits for its first transaction's receipt, even for a session the registry
+  // already confirmed. is_valid_signature could tell a confirmed session from a pending one
+  #confirmed = false;
 
   constructor(provider: RpcProvider, deployment: Deployment, session: Session) {
     super({
@@ -70,6 +84,13 @@ class SessionAccount extends Account {
     if (!this.#checked) await this.#check();
     const sent = await super.execute(calls, details);
     this.#unsentProof = undefined;
+    if (!this.#confirmed)
+      await this.#confirm(sent.transaction_hash).catch((e) => {
+        // The transaction is sent, so only a refusal fails execute
+        if (e instanceof LoginRefused) throw e;
+        // The next execute reads the expiry again, so a refusal missed here is still reported
+        this.#checked = false;
+      });
     return sent;
   }
 
@@ -106,8 +127,20 @@ class SessionAccount extends Account {
   async #check() {
     const expiry = await this.#sessionExpiry();
     if (expiry === undefined) await this.#deploy();
+    else if (expiry === REFUSED) throw new LoginRefused();
     else if (expiry * 1000n > BigInt(Date.now())) this.#unsentProof = undefined;
     this.#checked = true;
+  }
+
+  // A session's first transaction asks the registry, and succeeds without running its calls when
+  // the registry refuses the key
+  async #confirm(transactionHash: string) {
+    const receipt = await this.provider.waitForTransaction(transactionHash, {
+      retryInterval: 1000,
+    });
+    if ((await this.#sessionExpiry()) === REFUSED) throw new LoginRefused();
+    // A reverted transaction leaves the session pending, so the next one asks the registry again
+    if (receipt.isSuccess()) this.#confirmed = true;
   }
 
   async #sessionExpiry() {

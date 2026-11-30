@@ -1,6 +1,5 @@
 import {
   type Session,
-  accountAddress,
   clearSession,
   finishLogin,
   pendingLogin,
@@ -8,7 +7,7 @@ import {
   sessionAccount,
   startLogin,
 } from "@0th/starknet";
-import { CallData, RpcProvider, cairo, uint256 } from "starknet";
+import { type Account, CallData, RpcProvider, cairo, uint256 } from "starknet";
 
 // Vite inlines these at build time, so a missing one is undefined in the bundle
 function need(name: string) {
@@ -44,8 +43,7 @@ const seconds = (since: number) =>
 const transferButton = document.getElementById("transfer") as HTMLButtonElement;
 const signOutButton = document.getElementById("sign-out") as HTMLButtonElement;
 
-let session: Session | undefined;
-let address = "";
+let account: Account | undefined;
 
 async function balance(address: string) {
   const [low, high] = await provider.callContract({
@@ -56,20 +54,19 @@ async function balance(address: string) {
   return uint256.uint256ToBN({ low: low!, high: high! });
 }
 
-function show(next: Session | undefined) {
-  session = next;
-  address = next ? accountAddress(deployment, next.identity) : "";
-  document.getElementById("account")!.textContent = next
-    ? `account ${address}`
+function show(session: Session | undefined) {
+  account = session && sessionAccount(provider, deployment, session);
+  document.getElementById("account")!.textContent = account
+    ? `account ${account.address}`
     : "";
-  transferButton.disabled = signOutButton.disabled = !next;
+  transferButton.disabled = signOutButton.disabled = !account;
 }
 
 async function start() {
   const pending = pendingLogin();
   if (!pending) {
     show(resumeSession());
-    if (session) say("session resumed");
+    if (account) say("session resumed");
     return;
   }
   const since = performance.now();
@@ -78,22 +75,18 @@ async function start() {
 }
 
 async function transfer() {
-  if (!session) return;
+  if (!account) return;
   try {
     // The account pays for its own deploy and transactions
-    if ((await balance(address)) === 0n) {
-      say(`send STRK to ${address}, then transfer again`);
+    if ((await balance(account.address)) === 0n) {
+      say(`send STRK to ${account.address}, then transfer again`);
       return;
     }
     const since = performance.now();
-    const { transaction_hash } = await sessionAccount(
-      provider,
-      deployment,
-      session,
-    ).execute({
+    const { transaction_hash } = await account.execute({
       contractAddress: STRK,
       entrypoint: "transfer",
-      calldata: CallData.compile([address, cairo.uint256(1)]),
+      calldata: CallData.compile([account.address, cairo.uint256(1)]),
     });
     await provider.waitForTransaction(transaction_hash, {
       retryInterval: 1000,
