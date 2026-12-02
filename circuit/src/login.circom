@@ -1,30 +1,16 @@
 pragma circom 2.2.3;
 
-include "circomlib/circuits/poseidon.circom";
+include "templates.circom";
 
-template Login() {
-    signal input key_hash;
-    signal input iat;
-    signal input session_key;
-    signal input expiry;
-
-    signal input aud[3];
-    signal input aud_len;
-    signal input sub[2];
-    signal input sub_len;
-    signal input salt;
-    signal input nonce;
-    signal input secret;
-
-    signal output identity;
-
-    // https://accounts.google.com, packed into one 31-byte field
-    var ISS = 184555836509371486643724308189912821107977510013873942515868753217256947712;
-    identity <== Poseidon(9)([ISS, aud[0], aud[1], aud[2], aud_len, sub[0], sub[1], sub_len, salt]);
-
-    // The letter's nonce must name this session key and expiry
-    signal named <== Poseidon(3)([session_key, expiry, secret]);
-    nonce === named;
-}
-
-component main { public [key_hash, iat, session_key, expiry] } = Login();
+// Public values, in order: identity, key_hash, iat, session_key, expiry. A letter from scope
+// "openid" signs about 660 base64url bytes
+component main { public [session_key, expiry] } = Login(
+    832,        // signed: 768 bytes and SHA-256 padding, a multiple of 64
+    192,        // header and its dot
+    768,        // payload and SHA-256 padding
+    110, 93,    // aud field, value
+    48, 31,     // iss field, value
+    80, 62,     // sub field, value
+    24, 12,     // iat field, value
+    96, 78      // nonce field, value: up to 77 digits, AsciiDigitsToScalar needs one more
+);

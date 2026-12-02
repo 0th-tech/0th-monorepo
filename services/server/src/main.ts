@@ -1,4 +1,4 @@
-import { keyHash, loginInputs, loginNonce } from "@0th/protocol";
+import { loginInputs, loginNonce } from "@0th/protocol";
 import { createRemoteJWKSet, exportJWK } from "jose";
 import { loadCircuit, prove } from "./prove.ts";
 import { readLetter, saltFrom } from "./salt.ts";
@@ -35,7 +35,6 @@ serve(
         secret: field("secret", secret),
       };
       const letter = await readLetter(providerKeys, clientId, jwt);
-      if (typeof letter.iat !== "number") throw new Error("letter has no iat");
       // Refused here with a clear error, before the witness generator fails on it
       const nonce = loginNonce(
         session.sessionKey,
@@ -45,14 +44,11 @@ serve(
       if (letter.nonce !== nonce)
         throw new Error("letter does not name this session key");
 
-      const { sub, iat } = letter;
-      const salt = saltFrom(seed, clientId, sub);
-      // The account asks the registry for the key that sealed the letter
       const input = loginInputs(
-        { aud: clientId, sub, nonce, iat },
+        jwt,
+        await exportJWK(letter.key),
         session,
-        salt,
-        keyHash(await exportJWK(letter.key)),
+        saltFrom(seed, clientId, letter.sub),
       );
       return prove(circuit, input);
     },

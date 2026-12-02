@@ -18,7 +18,7 @@ function pack(text: Uint8Array, fields: number) {
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
 // aud and sub as the circuit hashes them. Lengths are in bytes, so "123" and "1230" pack apart
-export function packClaims(aud: string, sub: string) {
+function packClaims(aud: string, sub: string) {
   const audBytes = utf8(aud);
   const subBytes = utf8(sub);
   if (audBytes.length > 31 * AUD_FIELDS)
