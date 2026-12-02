@@ -30,8 +30,9 @@ test:
 # A keyed RPC set here goes past the public one's rate limit
 export SEPOLIA_RPC_URL ?= https://api.zan.top/public/starknet-sepolia/rpc/v0_10
 
+# The fork tests run one at a time, since the public RPC refuses requests that come too fast.
 gas:
-	snforge test --include-ignored --gas-report
+	snforge test --include-ignored --max-threads 1
 
 deploy: build
 	mkdir -p $(dir $(DEPLOYMENT))
