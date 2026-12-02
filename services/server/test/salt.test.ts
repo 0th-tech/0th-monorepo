@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import {
+  SignJWT,
+  createLocalJWKSet,
+  errors,
+  exportJWK,
+  generateKeyPair,
+} from "jose";
 import { readLetter, saltFrom } from "../src/salt.ts";
 
 const ISS = "https://accounts.google.com";
@@ -52,20 +58,30 @@ test("readLetter returns the claims of a letter the provider signed, and its key
 });
 
 const refused = [
-  [
-    "signed by another key",
-    { key: stranger.privateKey },
-    { code: "ERR_JWS_SIGNATURE_VERIFICATION_FAILED" },
-  ],
-  ["for another dapp", { aud: "other dapp" }, { claim: "aud" }],
-  ["from another provider", { iss: "https://example.com" }, { claim: "iss" }],
-  ["that has expired", { expiresIn: -HOUR }, { code: "ERR_JWT_EXPIRED" }],
-  ["with no sub", { sub: undefined }, { message: "letter has no sub" }],
+  ["signed by another key", { key: stranger.privateKey }, /signature/],
+  ["for another dapp", { aud: "other dapp" }, /"aud" claim/],
+  ["from another provider", { iss: "https://example.com" }, /"iss" claim/],
+  ["that has expired", { expiresIn: -HOUR }, /"exp" claim/],
+  ["with no sub", { sub: undefined }, /letter has no sub/],
 ] as const;
 
 for (const [name, change, error] of refused)
   test(`readLetter refuses a letter ${name}`, async () => {
     const jwt = await letter(change);
 
-    await assert.rejects(readLetter(keys, CLIENT_ID, jwt), error);
+    await assert.rejects(readLetter(keys, CLIENT_ID, jwt), {
+      status: 403,
+      message: error,
+    });
   });
+
+test("readLetter fails without refusing the letter when the provider's keys cannot be fetched", async () => {
+  const unreachable = async () => {
+    throw new errors.JWKSTimeout();
+  };
+
+  await assert.rejects(
+    readLetter(unreachable, CLIENT_ID, await letter()),
+    errors.JWKSTimeout,
+  );
+});

@@ -1,3 +1,11 @@
+// The server answers 403 for a letter that a new login must replace, and 500 for a failure a retry
+// can get past
+const FAILURES: Record<number, string> = {
+  400: "refused the request",
+  403: "refused the letter",
+  413: "refused the request",
+};
+
 async function post<T>(url: string, input: unknown): Promise<T> {
   const res = await fetch(url, {
     method: "POST",
@@ -13,7 +21,7 @@ async function post<T>(url: string, input: unknown): Promise<T> {
       typeof body === "object" && body !== null && "error" in body
         ? String(body.error)
         : `${res.status} ${res.statusText}`;
-    throw new Error(`${url} failed: ${error}`);
+    throw new Error(`${url} ${FAILURES[res.status] ?? "failed"}: ${error}`);
   }
   return (await res.json()) as T;
 }

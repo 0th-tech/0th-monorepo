@@ -2,7 +2,7 @@ import { loginInputs, loginNonce } from "@0th/protocol";
 import { createRemoteJWKSet, exportJWK } from "jose";
 import { loadCircuit, prove } from "./prove.ts";
 import { readLetter, saltFrom } from "./salt.ts";
-import { need, serve } from "./serve.ts";
+import { Refusal, need, serve } from "./serve.ts";
 
 // The witness generator reduces a value modulo this order without an error, so a larger value would be proved as another number
 const BN254_ORDER =
@@ -14,7 +14,7 @@ function field(name: string, x: unknown) {
     !/^(0x[0-9a-f]+|\d+)$/i.test(x) ||
     BigInt(x) >= BN254_ORDER
   )
-    throw new Error(`${name} must be a BN254 field element`);
+    throw new Refusal(400, `${name} must be a BN254 field element`);
   return BigInt(x);
 }
 
@@ -28,7 +28,8 @@ const providerKeys = createRemoteJWKSet(
 serve(
   {
     "/prove": async ({ jwt, session_key, expiry, secret }) => {
-      if (typeof jwt !== "string") throw new Error("jwt must be a string");
+      if (typeof jwt !== "string")
+        throw new Refusal(400, "jwt must be a string");
       const session = {
         sessionKey: field("session_key", session_key),
         expiry: field("expiry", expiry),
@@ -42,18 +43,22 @@ serve(
         session.secret,
       );
       if (letter.nonce !== nonce)
-        throw new Error("letter does not name this session key");
+        throw new Refusal(403, "letter does not name this session key");
 
-      const input = loginInputs(
-        jwt,
-        await exportJWK(letter.key),
-        session,
-        saltFrom(seed, clientId, letter.sub),
-      );
+      const key = await exportJWK(letter.key);
+      const salt = saltFrom(seed, clientId, letter.sub);
+      let input;
+      try {
+        input = loginInputs(jwt, key, session, salt);
+      } catch (e) {
+        // The letter or its key is outside what the circuit can check
+        throw new Refusal(403, String(e));
+      }
       return prove(circuit, input);
     },
     "/salt": async ({ jwt }) => {
-      if (typeof jwt !== "string") throw new Error("jwt must be a string");
+      if (typeof jwt !== "string")
+        throw new Refusal(400, "jwt must be a string");
       const { sub } = await readLetter(providerKeys, clientId, jwt);
       return { salt: String(saltFrom(seed, clientId, sub)) };
     },

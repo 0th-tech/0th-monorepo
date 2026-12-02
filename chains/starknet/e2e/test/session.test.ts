@@ -64,6 +64,7 @@ const STRK =
 function login(
   sub: string,
   kid: keyof typeof providerKeys = "e2e",
+  key = providerKeys[kid],
 ): PendingLogin {
   const { nonce, ...pending } = newLogin({}, newSessionKey());
   const now = Math.floor(Date.now() / 1000);
@@ -78,7 +79,7 @@ function login(
     iat: now,
     exp: now + 3600,
   })}`;
-  const seal = crypto.sign("sha256", Buffer.from(signed), providerKeys[kid]);
+  const seal = crypto.sign("sha256", Buffer.from(signed), key);
   return { ...pending, jwt: `${signed}.${seal.toString("base64url")}` };
 }
 
@@ -175,6 +176,17 @@ test("a proof made from one user's letter is refused by another user's account",
   await assert.rejects(
     transfer(sessionAccount(provider, deployment, forged)),
     /wrong identity/,
+  );
+});
+
+test("a letter sealed by a key the provider does not serve is refused by the server", async () => {
+  const { privateKey } = crypto.generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+
+  await assert.rejects(
+    finishLogin(login(String(Date.now()), "e2e", privateKey), config),
+    /refused the letter/,
   );
 });
 
