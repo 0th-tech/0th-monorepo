@@ -1,0 +1,12 @@
+{
+  "rpc_node_url": "https://sepolia.nodes.starknet.org/rpc/v0_10",
+  "chain_id": "SN_SEPOLIA",
+  "ip": "0.0.0.0",
+  "port": 3000,
+  "max_concurrent_requests": 1,
+  "max_connections": 10,
+  "validate_zero_fee_fields": true,
+  "strk_fee_token_address": "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+  "prefetch_state": true,
+  "use_latest_versioned_constants": true
+}

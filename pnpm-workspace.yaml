@@ -1,0 +1,8 @@
+packages:
+  - chains/*/integration
+
+catalog:
+  "@types/node": ^26.6.6
+  prettier: 3.10.1
+  starknet: 11.2.0
+  typescript: 7.0.2

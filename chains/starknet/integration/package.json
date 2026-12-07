@@ -1,0 +1,20 @@
+{
+  "name": "starknet-integration",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "sepolia": "node --env-file-if-exists=.env src/sepolia.ts",
+    "typecheck": "tsc --noEmit",
+    "fmt": "prettier --write src",
+    "fmt-check": "prettier --check src"
+  },
+  "dependencies": {
+    "starknet": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:"
+  }
+}
