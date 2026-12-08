@@ -1,6 +1,6 @@
 // The login flow on Sepolia, with a real Google login:
-// 1. the admin deploys a key registry holding Google's current keys and a login checker
-// 2. the person running the test logs in with Google; the letter's nonce names a new device key
+// 1. the person running the test logs in with Google; the letter's nonce names a new device key
+// 2. the admin deploys a key registry holding Google's current keys and a login checker
 // 3. the admin deploys and funds the account at the login's identity
 // 4. the prover proves LoginChecker.check(letter, ...) in a virtual block
 // 5. the account's first transaction carries the proof, registers the device key and sends STRK
@@ -244,14 +244,32 @@ function check(loginChecker: string, calldata: string[]): Call {
 async function main(): Promise<boolean> {
   await waitForProver();
 
-  console.log("1. key registry with Google's keys, login checker");
+  console.log("1. Google login");
+  const keys = await googleKeys();
+  const deviceSecret = stark.randomAddress();
+  const deviceKey = BigInt(ec.starkCurve.getStarkKey(deviceSecret));
+  const randomness = BigInt(stark.randomAddress());
+  const jwt = await googleLetter(
+    GOOGLE_CLIENT_ID,
+    loginNonce(deviceKey, NO_EXPIRY, randomness),
+    LOGIN_PORT,
+  );
+  const modulus = keys.get(keyId(jwt));
+  if (modulus === undefined)
+    throw new Error("the letter's key is not Google's");
+  const { aud, sub } = claims(jwt);
+  // MOCK: a random salt per run, so each run gets a fresh account. The dapp's server derives the
+  // real salt from a seed
+  const salt = BigInt(stark.randomAddress());
+  const login = { jwt, modulus, deviceKey, expiry: NO_EXPIRY, randomness };
+
+  console.log("2. key registry with Google's keys, login checker");
   // A fresh registry and checker per run; the real ones are deployed once
   const registry = await deploy(
     await declare("registry_Registry"),
     [admin.address],
     stark.randomAddress(),
   );
-  const keys = await googleKeys();
   await provider.waitForTransaction(
     (
       await admin.execute(
@@ -269,24 +287,6 @@ async function main(): Promise<boolean> {
     stark.randomAddress(),
   );
   console.log(`  registry ${registry}\n  login checker ${loginChecker}`);
-
-  console.log("2. Google login");
-  const deviceSecret = stark.randomAddress();
-  const deviceKey = BigInt(ec.starkCurve.getStarkKey(deviceSecret));
-  const randomness = BigInt(stark.randomAddress());
-  const jwt = await googleLetter(
-    GOOGLE_CLIENT_ID,
-    loginNonce(deviceKey, NO_EXPIRY, randomness),
-    LOGIN_PORT,
-  );
-  const modulus = keys.get(keyId(jwt));
-  if (modulus === undefined)
-    throw new Error("the letter's key is not Google's");
-  const { aud, sub } = claims(jwt);
-  // MOCK: a random salt per run, so each run gets a fresh account. The dapp's server derives the
-  // real salt from a seed
-  const salt = BigInt(stark.randomAddress());
-  const login = { jwt, modulus, deviceKey, expiry: NO_EXPIRY, randomness };
 
   console.log("3. deploy and fund the account");
   const id = identity(aud, sub, salt);
