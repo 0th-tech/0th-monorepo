@@ -1,38 +1,31 @@
 // The login flow on Sepolia, with a real Google login:
 // 1. the person running the test logs in with Google; the letter's nonce names a new device key
 // 2. the admin deploys a key registry holding Google's current keys and a login checker
-// 3. the admin deploys and funds the account at the login's identity
-// 4. the prover proves LoginChecker.check(letter, ...) in a virtual block
+// 3. the dapp's server gives the user's salt; the admin deploys and funds the account at the
+//    login's identity
+// 4. the dapp's server proves LoginChecker.check(letter, ...) in a virtual block
 // 5. the account's first transaction carries the proof, registers the device key and sends STRK
 // 6. a second transaction is signed by the device key alone
 // 7. a proof of the same letter for another identity is refused in validation, at no cost
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
   Account,
-  EDAMode,
   RpcError,
   RpcProvider,
   Signer,
-  constants,
   ec,
-  hash,
   num,
   stark,
-  transaction,
   type Call,
-  type ResourceBoundsBN,
   type Signature,
   type V3TransactionDetails,
 } from "starknet";
-import {
-  checkCalldata,
-  claims,
-  identity,
-  keyHash,
-  loginNonce,
-} from "@0th/protocol";
+import { claims, identity, keyHash, loginNonce } from "@0th/protocol";
+import { type Proof, startServer, waitForProver } from "@0th/server";
 import { googleKeys, googleLetter, keyId } from "./google.ts";
 
 const RPC_URL =
@@ -42,8 +35,6 @@ const PROVER_URL = process.env.PROVER_URL ?? "http://127.0.0.1:3000";
 const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 const CLASSES = resolve(import.meta.dirname, "../../contracts/target/release");
-// The gateway refuses proof facts whose base block is less than 10 blocks old
-const PROOF_BLOCK_AGE = 10;
 const NO_EXPIRY = 0n;
 const GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID");
 const LOGIN_PORT = Number(process.env.LOGIN_PORT ?? 5173);
@@ -58,10 +49,9 @@ const LOGIN_NOT_PROVED = new RegExp(
 );
 
 /** What a transaction needs to carry a proof */
-type Proof = Required<Pick<V3TransactionDetails, "proof" | "proofFacts">>;
-
-/** The prover's answer to starknet_proveTransaction */
-type ProveResult = { proof: string; proof_facts: string[] };
+type ProofDetails = Required<
+  Pick<V3TransactionDetails, "proof" | "proofFacts">
+>;
 
 const provider = new RpcProvider({ nodeUrl: RPC_URL });
 const ADMIN_KEY = required("ADMIN_PRIVATE_KEY");
@@ -148,101 +138,56 @@ async function balance(address: string): Promise<bigint> {
   return BigInt(low!);
 }
 
-async function waitForProver(): Promise<void> {
-  for (let attempt = 0; attempt < 60; attempt++) {
-    try {
-      await rpc<string>(PROVER_URL, "starknet_specVersion", []);
-      return;
-    } catch {
-      await sleep(2000);
-    }
-  }
-  throw new Error(`no prover at ${PROVER_URL} (make prover)`);
+/**
+ * Runs the dapp's server for this login checker. MOCK: a fresh salt seed per server, where a dapp
+ * keeps one seed for good. The admin's account signs the transaction the prover runs
+ */
+function dappServer(loginChecker: string): Promise<Server> {
+  return startServer(
+    {
+      seed: randomBytes(32),
+      clientId: GOOGLE_CLIENT_ID,
+      loginChecker,
+      rpcUrl: RPC_URL,
+      proverUrl: PROVER_URL,
+      provingAccount: { address: admin.address, privateKey: ADMIN_KEY },
+    },
+    0,
+  );
 }
 
-async function rpc<T>(
-  url: string,
-  method: string,
-  params: unknown,
+/** Calls the dapp's server as the dapp's page does */
+async function post<T>(
+  server: Server,
+  route: string,
+  body: object,
 ): Promise<T> {
-  const res = await fetch(url, {
+  const { port } = server.address() as AddressInfo;
+  const res = await fetch(`http://127.0.0.1:${port}${route}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
-  const body = (await res.json()) as { result?: T; error?: unknown };
-  if (body.result === undefined) {
-    throw new Error(`${method}: ${JSON.stringify(body.error)}`);
-  }
-  return body.result;
+  const answer = (await res.json()) as T & { error?: string };
+  if (!res.ok) throw new Error(`${route}: ${res.status} ${answer.error}`);
+  return answer;
 }
 
-/**
- * Proves call as the admin's transaction in a virtual block on the latest block. The transaction
- * is never sent: a virtual block pays no fee, so every price is 0
- */
-async function prove(call: Call): Promise<Proof> {
-  // One block behind the tip: the public RPC's nodes lag each other, so a block one node just
-  // reported may be unknown to the next
-  const block = (await provider.getBlockNumber()) - 1;
-  const nonce = await provider.getNonceForAddress(admin.address, block);
-  const calldata = transaction.getExecuteCalldata([call], "1").map(num.toHex);
-  const resourceBounds: ResourceBoundsBN = {
-    l1_gas: { max_amount: 0n, max_price_per_unit: 0n },
-    // A full letter check runs ~146M L2 gas in snforge
-    l2_gas: { max_amount: 0x20000000n, max_price_per_unit: 0n },
-    l1_data_gas: { max_amount: 0x1b0n, max_price_per_unit: 0n },
-  };
-  const txHash = hash.calculateInvokeTransactionHash({
-    senderAddress: admin.address,
-    version: "0x3",
-    compiledCalldata: calldata,
-    chainId: constants.StarknetChainId.SN_SEPOLIA,
-    nonce,
-    accountDeploymentData: [],
-    nonceDataAvailabilityMode: EDAMode.L1,
-    feeDataAvailabilityMode: EDAMode.L1,
-    resourceBounds,
-    tip: 0,
-    paymasterData: [],
+async function proveLogin(
+  server: Server,
+  login: { jwt: string; deviceKey: bigint; expiry: bigint; randomness: bigint },
+): Promise<ProofDetails> {
+  const { proof, proof_facts } = await post<Proof>(server, "/prove", {
+    jwt: login.jwt,
+    device_key: num.toHex(login.deviceKey),
+    expiry: num.toHex(login.expiry),
+    randomness: num.toHex(login.randomness),
   });
-  const { r, s } = ec.starkCurve.sign(txHash, ADMIN_KEY);
-  const started = Date.now();
-  const result = await rpc<ProveResult>(
-    PROVER_URL,
-    "starknet_proveTransaction",
-    {
-      block_id: { block_number: block },
-      transaction: {
-        type: "INVOKE",
-        version: "0x3",
-        sender_address: admin.address,
-        calldata,
-        nonce: num.toHex(nonce),
-        resource_bounds: stark.resourceBoundsToHexString(resourceBounds),
-        tip: "0x0",
-        paymaster_data: [],
-        account_deployment_data: [],
-        nonce_data_availability_mode: "L1",
-        fee_data_availability_mode: "L1",
-        signature: [num.toHex(r), num.toHex(s)],
-      },
-    },
-  );
-  console.log(
-    `  proved at block ${block} in ${(Date.now() - started) / 1000} s`,
-  );
-  await provider.waitForBlock(block + PROOF_BLOCK_AGE, 3000);
-  return { proof: result.proof, proofFacts: result.proof_facts };
-}
-
-function check(loginChecker: string, calldata: string[]): Call {
-  return { contractAddress: loginChecker, entrypoint: "check", calldata };
+  return { proof, proofFacts: proof_facts };
 }
 
 async function main(): Promise<boolean> {
-  await waitForProver();
+  await waitForProver(PROVER_URL);
 
   console.log("1. Google login");
   const keys = await googleKeys();
@@ -254,14 +199,10 @@ async function main(): Promise<boolean> {
     loginNonce(deviceKey, NO_EXPIRY, randomness),
     LOGIN_PORT,
   );
-  const modulus = keys.get(keyId(jwt));
-  if (modulus === undefined)
+  if (!keys.has(keyId(jwt)))
     throw new Error("the letter's key is not Google's");
   const { aud, sub } = claims(jwt);
-  // MOCK: a random salt per run, so each run gets a fresh account. The dapp's server derives the
-  // real salt from a seed
-  const salt = BigInt(stark.randomAddress());
-  const login = { jwt, modulus, deviceKey, expiry: NO_EXPIRY, randomness };
+  const login = { jwt, deviceKey, expiry: NO_EXPIRY, randomness };
 
   console.log("2. key registry with Google's keys, login checker");
   // A fresh registry and checker per run; the real ones are deployed once
@@ -288,8 +229,10 @@ async function main(): Promise<boolean> {
   );
   console.log(`  registry ${registry}\n  login checker ${loginChecker}`);
 
-  console.log("3. deploy and fund the account");
-  const id = identity(aud, sub, salt);
+  console.log("3. salt from the dapp's server, deploy and fund the account");
+  const server = await dappServer(loginChecker);
+  const { salt } = await post<{ salt: string }>(server, "/salt", { jwt });
+  const id = identity(aud, sub, BigInt(salt));
   // Anyone may deploy it; its address follows from the identity alone (salt = identity)
   const address = await deploy(
     await declare("account_Account"),
@@ -301,10 +244,9 @@ async function main(): Promise<boolean> {
   );
   console.log(`  account ${address}\n  identity ${id}`);
 
-  console.log("4. prove the login");
-  const proof = await prove(
-    check(loginChecker, await checkCalldata({ ...login, salt })),
-  );
+  console.log("4. prove the login on the dapp's server");
+  const proof = await proveLogin(server, login);
+  server.close();
 
   console.log("5. first transaction: proof + device key signature");
   const expiry = [num.toHex(NO_EXPIRY)];
@@ -337,12 +279,10 @@ async function main(): Promise<boolean> {
   const ok2 = await succeeded((await device.execute(payment)).transaction_hash);
 
   console.log("7. tampered: the same letter proved for another identity");
-  const forged = await prove(
-    check(
-      loginChecker,
-      await checkCalldata({ ...login, salt: BigInt(stark.randomAddress()) }),
-    ),
-  );
+  // A server with another seed gives the user another salt, so another identity
+  const other = await dappServer(loginChecker);
+  const forged = await proveLogin(other, login);
+  other.close();
   const attacker = new Account({
     provider,
     address,

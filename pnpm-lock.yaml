@@ -170,6 +170,9 @@ catalogs:
     garaga:
       specifier: 2.0.0
       version: 2.0.0
+    jose:
+      specifier: 6.3.0
+      version: 6.3.0
     prettier:
       specifier: 3.10.1
       version: 3.10.1
@@ -189,6 +192,9 @@ importers:
       '@0th/protocol':
         specifier: workspace:*
         version: link:../../../packages/protocol
+      '@0th/server':
+        specifier: workspace:*
+        version: link:../../../services/server
       starknet:
         specifier: 'catalog:'
         version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
@@ -208,6 +214,28 @@ importers:
       garaga:
         specifier: 'catalog:'
         version: 2.0.0
+      starknet:
+        specifier: 'catalog:'
+        version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  services/server:
+    dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      jose:
+        specifier: 'catalog:'
+        version: 6.3.0
       starknet:
         specifier: 'catalog:'
         version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
@@ -515,6 +543,9 @@ packages:
     resolution: {integrity: sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==}
     engines: {node: '>=8'}
 
+  jose@6.3.0:
+    resolution: {integrity: sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==}
+
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
 
@@ -820,6 +851,8 @@ snapshots:
   graceful-fs@4.2.12: {}
 
   is-fullwidth-code-point@3.0.0: {}
+
+  jose@6.3.0: {}
 
   jsonfile@6.2.1:
     dependencies:

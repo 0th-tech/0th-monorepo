@@ -4,8 +4,10 @@ import { init, rsa2048Sha256CalldataBuilder } from "garaga";
 import { byteArray, hash, num } from "starknet";
 
 export const GOOGLE_ISS = "https://accounts.google.com";
-// Google writes its issuer with or without the scheme
-const GOOGLE_ISSUERS = [GOOGLE_ISS, "accounts.google.com"];
+/** Google's current signing keys, as a JWK set */
+export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+/** Google writes its issuer with or without the scheme */
+export const GOOGLE_ISSUERS = [GOOGLE_ISS, "accounts.google.com"];
 const LIMBS = 24;
 const LIMB_BITS = 96n;
 // Garaga's hint: s, m, then 17 (quotient, remainder) pairs, 24 limbs each

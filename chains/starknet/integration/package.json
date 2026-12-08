@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@0th/protocol": "workspace:*",
+    "@0th/server": "workspace:*",
     "starknet": "catalog:"
   },
   "devDependencies": {

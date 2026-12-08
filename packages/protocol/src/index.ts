@@ -1,5 +1,7 @@
 export {
   GOOGLE_ISS,
+  GOOGLE_ISSUERS,
+  GOOGLE_KEYS_URL,
   checkCalldata,
   claims,
   identity,
