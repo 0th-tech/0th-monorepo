@@ -1,9 +1,11 @@
-// The login flow on Sepolia, with the stub login checker:
-// 1. the admin declares and deploys the contracts and funds a fresh account
-// 2. the prover proves LoginChecker.check(identity, device key, expiry) in a virtual block
-// 3. the account's first transaction carries the proof, registers the device key and sends STRK
-// 4. a second transaction is signed by the device key alone
-// 5. a proof for another identity is refused in validation, and the account pays nothing
+// The login flow on Sepolia, with a real Google login:
+// 1. the admin deploys a key registry holding Google's current keys and a login checker
+// 2. the person running the test logs in with Google; the letter's nonce names a new device key
+// 3. the admin deploys and funds the account at the login's identity
+// 4. the prover proves LoginChecker.check(letter, ...) in a virtual block
+// 5. the account's first transaction carries the proof, registers the device key and sends STRK
+// 6. a second transaction is signed by the device key alone
+// 7. a proof of the same letter for another identity is refused in validation, at no cost
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -24,6 +26,14 @@ import {
   type Signature,
   type V3TransactionDetails,
 } from "starknet";
+import {
+  checkCalldata,
+  claims,
+  identity,
+  keyHash,
+  loginNonce,
+} from "@0th/protocol";
+import { googleKeys, googleLetter, keyId } from "./google.ts";
 
 const RPC_URL =
   process.env.STARKNET_RPC_URL ??
@@ -34,10 +44,11 @@ const STRK =
 const CLASSES = resolve(import.meta.dirname, "../../contracts/target/release");
 // The gateway refuses proof facts whose base block is less than 10 blocks old
 const PROOF_BLOCK_AGE = 10;
-const NO_EXPIRY = "0x0";
-// A login transaction costs ~1.2 STRK
-// The tampered run reuses its fee bounds, and the gateway checks them against the balance
-// before validation, so the account keeps enough for them
+const NO_EXPIRY = 0n;
+const GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID");
+const LOGIN_PORT = Number(process.env.LOGIN_PORT ?? 5173);
+// A login transaction costs ~1.2 STRK. The tampered run reuses its fee bounds, which the gateway
+// checks against the balance before validation, so the account keeps enough for them
 const FUNDING = 5n * 10n ** 18n;
 const PAYMENT = 10n ** 16n;
 // What the account stores for a key that never expires
@@ -168,18 +179,19 @@ async function rpc<T>(
 }
 
 /**
- * Proves call as the admin's transaction in a virtual block on top of the latest block
- * The transaction is never sent: a virtual block pays no fee, so every price is 0
+ * Proves call as the admin's transaction in a virtual block on the latest block. The transaction
+ * is never sent: a virtual block pays no fee, so every price is 0
  */
 async function prove(call: Call): Promise<Proof> {
-  // One block behind the tip: the public RPC's nodes can lag each other,
-  // and a block one node just reported may still be unknown to the next
+  // One block behind the tip: the public RPC's nodes lag each other, so a block one node just
+  // reported may be unknown to the next
   const block = (await provider.getBlockNumber()) - 1;
   const nonce = await provider.getNonceForAddress(admin.address, block);
   const calldata = transaction.getExecuteCalldata([call], "1").map(num.toHex);
   const resourceBounds: ResourceBoundsBN = {
     l1_gas: { max_amount: 0n, max_price_per_unit: 0n },
-    l2_gas: { max_amount: 0x7000000n, max_price_per_unit: 0n },
+    // A full letter check runs ~146M L2 gas in snforge
+    l2_gas: { max_amount: 0x20000000n, max_price_per_unit: 0n },
     l1_data_gas: { max_amount: 0x1b0n, max_price_per_unit: 0n },
   };
   const txHash = hash.calculateInvokeTransactionHash({
@@ -225,72 +237,98 @@ async function prove(call: Call): Promise<Proof> {
   return { proof: result.proof, proofFacts: result.proof_facts };
 }
 
-function check(
-  loginChecker: string,
-  identity: string,
-  deviceKey: string,
-): Call {
-  return {
-    contractAddress: loginChecker,
-    entrypoint: "check",
-    calldata: [identity, deviceKey, NO_EXPIRY],
-  };
+function check(loginChecker: string, calldata: string[]): Call {
+  return { contractAddress: loginChecker, entrypoint: "check", calldata };
 }
 
 async function main(): Promise<boolean> {
   await waitForProver();
 
-  console.log("1. declare, deploy, fund");
-  // MOCK: a fresh checker per run, at a random salt
-  // The real checker is deployed once
-  const loginChecker = await deploy(
-    await declare("login_checker_LoginChecker"),
-    [],
+  console.log("1. key registry with Google's keys, login checker");
+  // A fresh registry and checker per run; the real ones are deployed once
+  const registry = await deploy(
+    await declare("registry_Registry"),
+    [admin.address],
     stark.randomAddress(),
   );
-  // MOCK: a random identity per run, so each run gets a fresh account
-  // The real identity is a hash of the Google letter's claims and the salt
-  const identity = stark.randomAddress();
+  const keys = await googleKeys();
+  await provider.waitForTransaction(
+    (
+      await admin.execute(
+        [...keys.values()].map((modulus) => ({
+          contractAddress: registry,
+          entrypoint: "renew_key",
+          calldata: [keyHash(modulus)],
+        })),
+      )
+    ).transaction_hash,
+  );
+  const loginChecker = await deploy(
+    await declare("login_checker_LoginChecker"),
+    [registry],
+    stark.randomAddress(),
+  );
+  console.log(`  registry ${registry}\n  login checker ${loginChecker}`);
+
+  console.log("2. Google login");
+  const deviceSecret = stark.randomAddress();
+  const deviceKey = BigInt(ec.starkCurve.getStarkKey(deviceSecret));
+  const randomness = BigInt(stark.randomAddress());
+  const jwt = await googleLetter(
+    GOOGLE_CLIENT_ID,
+    loginNonce(deviceKey, NO_EXPIRY, randomness),
+    LOGIN_PORT,
+  );
+  const modulus = keys.get(keyId(jwt));
+  if (modulus === undefined)
+    throw new Error("the letter's key is not Google's");
+  const { aud, sub } = claims(jwt);
+  // MOCK: a random salt per run, so each run gets a fresh account. The dapp's server derives the
+  // real salt from a seed
+  const salt = BigInt(stark.randomAddress());
+  const login = { jwt, modulus, deviceKey, expiry: NO_EXPIRY, randomness };
+
+  console.log("3. deploy and fund the account");
+  const id = identity(aud, sub, salt);
   // Anyone may deploy it; its address follows from the identity alone (salt = identity)
   const address = await deploy(
     await declare("account_Account"),
-    [identity, loginChecker],
-    identity,
+    [id, loginChecker],
+    id,
   );
   await provider.waitForTransaction(
     (await admin.execute([transfer(address, FUNDING)])).transaction_hash,
   );
-  console.log(
-    `  login checker ${loginChecker}\n  account ${address}\n  identity ${identity}`,
+  console.log(`  account ${address}\n  identity ${id}`);
+
+  console.log("4. prove the login");
+  const proof = await prove(
+    check(loginChecker, await checkCalldata({ ...login, salt })),
   );
 
-  console.log("2. prove the login");
-  const deviceSecret = stark.randomAddress();
-  const deviceKey = ec.starkCurve.getStarkKey(deviceSecret);
-  const login = await prove(check(loginChecker, identity, deviceKey));
-
-  console.log("3. first transaction: proof + device key signature");
+  console.log("5. first transaction: proof + device key signature");
+  const expiry = [num.toHex(NO_EXPIRY)];
   const first = new Account({
     provider,
     address,
-    signer: new DeviceSigner(deviceSecret, [NO_EXPIRY]),
+    signer: new DeviceSigner(deviceSecret, expiry),
   });
   const payment = [transfer(admin.address, PAYMENT)];
-  const fee = await first.estimateInvokeFee(payment, login);
+  const fee = await first.estimateInvokeFee(payment, proof);
   const tx1 = await first.execute(payment, {
-    ...login,
+    ...proof,
     resourceBounds: fee.resourceBounds,
   });
   const ok1 = await succeeded(tx1.transaction_hash);
-  const [expiry] = await provider.callContract({
+  const [stored] = await provider.callContract({
     contractAddress: address,
     entrypoint: "get_device_key_expiry",
-    calldata: [deviceKey],
+    calldata: [num.toHex(deviceKey)],
   });
-  const registered = BigInt(expiry!) === REGISTERED_NO_EXPIRY;
+  const registered = BigInt(stored!) === REGISTERED_NO_EXPIRY;
   console.log(`  device key registered, no expiry: ${registered}`);
 
-  console.log("4. second transaction: device key signature only");
+  console.log("6. second transaction: device key signature only");
   const device = new Account({
     provider,
     address,
@@ -298,16 +336,17 @@ async function main(): Promise<boolean> {
   });
   const ok2 = await succeeded((await device.execute(payment)).transaction_hash);
 
-  console.log("5. tampered: a proof for another identity");
-  const otherSecret = stark.randomAddress();
-  const otherKey = ec.starkCurve.getStarkKey(otherSecret);
+  console.log("7. tampered: the same letter proved for another identity");
   const forged = await prove(
-    check(loginChecker, stark.randomAddress(), otherKey),
+    check(
+      loginChecker,
+      await checkCalldata({ ...login, salt: BigInt(stark.randomAddress()) }),
+    ),
   );
   const attacker = new Account({
     provider,
     address,
-    signer: new DeviceSigner(otherSecret, [NO_EXPIRY]),
+    signer: new DeviceSigner(deviceSecret, expiry),
   });
   const before = await balance(address);
   let refused = false;

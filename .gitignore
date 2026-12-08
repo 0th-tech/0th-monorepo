@@ -3,3 +3,5 @@ target/
 .snfoundry_cache/
 
 .env
+
+chains/starknet/contracts/rsa/tests/data/vectors.txt

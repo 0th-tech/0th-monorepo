@@ -5,13 +5,16 @@ edition = "2024_07"
 
 [dependencies]
 starknet = "2.22.0"
+registry = { path = "../registry" }
+rsa = { path = "../rsa" }
 
 [dev-dependencies]
-snforge_std = "0.64.1"
+snforge_std = "0.65.0"
 assert_macros = "2.22.0"
 
 [[target.starknet-contract]]
 casm = true
+build-external-contracts = ["registry::registry::Registry"]
 
 [scripts]
 test.workspace = true

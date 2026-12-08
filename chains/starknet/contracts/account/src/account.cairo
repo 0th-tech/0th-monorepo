@@ -7,13 +7,15 @@ pub trait IAccount<TContractState> {
 /// A login with expiry 0 registers a key that never expires
 pub const NO_EXPIRY: u64 = 0xffffffffffffffff;
 
-/// Validation sees the block time rounded down to the hour, so a key is treated as expired one hour
-/// early: it never works after its expiry
+/// Validation rounds the block time down to the hour
 pub const EXPIRY_MARGIN: u64 = 3600;
 
-/// A Starknet account owned by one login identity
-/// A device key joins it with a SNIP-36 proof that the login checker ran for this identity and this
-/// key; afterwards the key signs alone
+/// Max age in blocks (~1 h on Sepolia) of a login proof's base block, where the letter's expiry and
+/// the registry's keys were checked
+pub const MAX_PROOF_AGE: u64 = 2000;
+
+/// A Starknet account owned by one login identity. A device key joins it with a SNIP-36 proof that
+/// the login checker ran for this identity and key; then the key signs alone
 #[starknet::contract(account)]
 pub mod Account {
     use core::num::traits::Zero;
@@ -27,10 +29,11 @@ pub mod Account {
         StoragePointerWriteAccess,
     };
     use starknet::{
-        ContractAddress, VALIDATED, get_block_timestamp, get_caller_address, get_tx_info,
+        ContractAddress, VALIDATED, get_block_number, get_block_timestamp, get_caller_address,
+        get_tx_info,
     };
     use crate::proof_facts;
-    use super::{EXPIRY_MARGIN, NO_EXPIRY};
+    use super::{EXPIRY_MARGIN, MAX_PROOF_AGE, NO_EXPIRY};
 
     component!(path: SRC5Component, storage: src5, event: SRC5Event);
 
@@ -82,14 +85,13 @@ pub mod Account {
         assert(get_caller_address().is_zero(), 'invalid caller');
         let tx_info = get_tx_info().unbox();
         let signature = tx_info.signature;
-        // [device_key, r, s], plus the login's expiry for a login, which carries its proof
-        // Other transactions may carry proof facts of their own
+        // [device_key, r, s], plus the expiry for a login, which carries its proof. Other
+        // transactions may carry proof facts of their own
         let is_login = signature.len() == 4;
         assert(is_login || signature.len() == 3, 'invalid signature length');
         let device_key = *signature[0];
-        // A proof only names the key
-        // The signature still binds the key to these calls, so a copied proof cannot carry someone
-        // else's calls
+        // A proof only names the key. The signature binds the key to these calls, so a copied proof
+        // cannot carry other calls
         if is_login {
             register_device_key(ref self, device_key, *signature[3], tx_info.proof_facts);
         }
@@ -117,7 +119,7 @@ pub mod Account {
         }
     }
 
-    // Runs in validation, before any fee is charged, so a refused proof costs nothing.
+    // Runs in validation, before any fee is charged, so a refused proof costs nothing
     fn register_device_key(
         ref self: ContractState, device_key: felt252, expiry: felt252, facts: Span<felt252>,
     ) {
@@ -132,6 +134,9 @@ pub mod Account {
             }
         }
         assert(proved, 'login not proved');
+        // Validation rounds the block number down to a multiple of 100
+        let base_block = proof_facts::base_block_number(facts);
+        assert(get_block_number() <= base_block + MAX_PROOF_AGE, 'login proof too old');
 
         // A key registers once, so replaying its proof cannot change its expiry
         assert(self.device_keys.read(device_key) == 0, 'device key already registered');

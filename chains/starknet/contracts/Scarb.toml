@@ -1,8 +1,11 @@
 [workspace]
-members = ["account", "login_checker"]
+members = ["account", "login_checker", "registry", "rsa"]
 
 [workspace.scripts]
 test = "snforge test"
 
 [workspace.tool.scarb]
 allow-prebuilt-plugins = ["snforge_std"]
+
+[profile.release.cairo]
+sierra-replace-ids = true

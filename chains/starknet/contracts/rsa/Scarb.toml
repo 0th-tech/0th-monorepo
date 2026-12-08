@@ -1,0 +1,25 @@
+[package]
+name = "rsa"
+version = "0.1.0"
+edition = "2024_07"
+description = "RS256 (RSA-2048, PKCS#1 v1.5, SHA-256) signature check in plain felt arithmetic, provable by the SNIP-36 prover"
+license = "MIT"
+
+[dependencies]
+
+[dev-dependencies]
+snforge_std = "0.65.0"
+assert_macros = "2.22.0"
+
+[lib]
+
+# The test cases are generated (tests/data/vectors.txt)
+[scripts]
+test = "node tests/vectors.ts && snforge test"
+
+[tool]
+scarb.workspace = true
+
+# Each test runs up to 281 RSA checks, past snforge's default step limit
+[tool.snforge]
+max_n_steps = 4000000000

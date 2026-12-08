@@ -1,8 +1,10 @@
 packages:
   - chains/*/integration
+  - packages/*
 
 catalog:
   "@types/node": ^26.6.6
+  garaga: 2.0.0
   prettier: 3.10.1
   starknet: 11.2.0
   typescript: 7.0.2

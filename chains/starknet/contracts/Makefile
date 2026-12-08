@@ -3,8 +3,9 @@
 build:
 	scarb --release build
 
+# Runs each package's test script (rsa generates its test cases first)
 test:
-	snforge test
+	scarb test
 
 fmt:
 	scarb fmt

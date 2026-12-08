@@ -167,6 +167,9 @@ catalogs:
     '@types/node':
       specifier: ^26.6.6
       version: 26.6.11
+    garaga:
+      specifier: 2.0.0
+      version: 2.0.0
     prettier:
       specifier: 3.10.1
       version: 3.10.1
@@ -183,6 +186,28 @@ importers:
 
   chains/starknet/integration:
     dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      starknet:
+        specifier: 'catalog:'
+        version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/protocol:
+    dependencies:
+      garaga:
+        specifier: 'catalog:'
+        version: 2.0.0
       starknet:
         specifier: 'catalog:'
         version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
@@ -474,6 +499,10 @@ packages:
   fs-extra@10.1.0:
     resolution: {integrity: sha512-oRXApq54ETRj4eMiFzGnHWGy+zo5raudjuxN0b8H7s/RU2oW0Wvsx9O0ACRN/kRq9E8Vu/ReskGB5o3ji+FzHQ==}
     engines: {node: '>=12'}
+
+  garaga@2.0.0:
+    resolution: {integrity: sha512-Tpl0q/7HrmqJVrh1V8l1zgrny+deyVdAX6fG9+ZdJmoRR6yJe7E/CUu8UZTfMga1qtsZ4kyoSdEzX1dAyYOH7w==}
+    engines: {node: '>=20.19.0'}
 
   get-caller-file@2.0.5:
     resolution: {integrity: sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg==}
@@ -781,6 +810,10 @@ snapshots:
       graceful-fs: 4.2.12
       jsonfile: 6.2.1
       universalify: 2.0.1
+
+  garaga@2.0.0:
+    dependencies:
+      '@noble/hashes': 2.4.0
 
   get-caller-file@2.0.5: {}
 

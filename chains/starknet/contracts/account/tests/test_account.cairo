@@ -1,5 +1,5 @@
 use account::account::{
-    Account, EXPIRY_MARGIN, IAccountDispatcher, IAccountDispatcherTrait, NO_EXPIRY,
+    Account, EXPIRY_MARGIN, IAccountDispatcher, IAccountDispatcherTrait, MAX_PROOF_AGE, NO_EXPIRY,
 };
 use account::proof_facts::message_hash;
 use core::num::traits::Zero;
@@ -7,11 +7,11 @@ use openzeppelin_interfaces::accounts::{ISRC6Dispatcher, ISRC6DispatcherTrait};
 use snforge_std::signature::stark_curve::{StarkCurveKeyPairImpl, StarkCurveSignerImpl};
 use snforge_std::{
     ContractClassTrait, DeclareResultTrait, EventSpyAssertionsTrait, declare, spy_events,
-    start_cheat_block_timestamp_global, start_cheat_caller_address, start_cheat_proof_facts,
-    start_cheat_signature_global, start_cheat_transaction_hash_global,
+    start_cheat_block_number_global, start_cheat_block_timestamp_global, start_cheat_caller_address,
+    start_cheat_proof_facts, start_cheat_signature_global, start_cheat_transaction_hash_global,
     start_cheat_transaction_version_global, stop_cheat_proof_facts,
 };
-use starknet::{ContractAddress, VALIDATED};
+use starknet::{ContractAddress, SyscallResultTrait, VALIDATED};
 
 const IDENTITY: felt252 = 'identity';
 const LOGIN_CHECKER: ContractAddress = 'login checker'.try_into().unwrap();
@@ -20,14 +20,18 @@ const OTHER_SECRET: felt252 = 0xfedcba0987654321;
 const TX_HASH: felt252 = 'tx hash';
 // Not on the hour: validation would see this time rounded down to 1800000000
 const NOW: u64 = 1800001800;
+// The base block the test proof facts name, and a block soon after it
+const BASE_BLOCK: u64 = 100;
+const BLOCK: u64 = 150;
 
 fn deploy() -> ContractAddress {
     start_cheat_block_timestamp_global(NOW);
+    start_cheat_block_number_global(BLOCK);
     let (address, _) = declare("Account")
-        .unwrap()
+        .unwrap_syscall()
         .contract_class()
         .deploy(@array![IDENTITY, LOGIN_CHECKER.into()])
-        .unwrap();
+        .unwrap_syscall();
     // The protocol calls __validate__ and __execute__ with caller 0
     start_cheat_caller_address(address, Zero::zero());
     start_cheat_transaction_hash_global(TX_HASH);
@@ -57,7 +61,9 @@ fn facts(message_hashes: Span<felt252>) -> Span<felt252> {
 }
 
 fn facts_with_count(message_hashes: Span<felt252>, count: u32) -> Span<felt252> {
-    let mut facts = array!['PROOF2', 'VIRTUAL_SNOS', 0x1234, 'VIRTUAL_SNOS0', 100, 0xb10c, 0xc0f];
+    let mut facts = array![
+        'PROOF2', 'VIRTUAL_SNOS', 0x1234, 'VIRTUAL_SNOS0', BASE_BLOCK.into(), 0xb10c, 0xc0f
+    ];
     facts.append(count.into());
     facts.append_span(message_hashes);
     facts.span()
@@ -275,5 +281,22 @@ fn facts_with_a_wrong_message_count_are_refused() {
             array![login(LOGIN_CHECKER, IDENTITY, device_key(DEVICE_SECRET), 0)].span(), 3,
         ),
     );
+    src6(account).__validate__(array![]);
+}
+
+#[test]
+fn a_proof_up_to_the_maximum_age_is_accepted() {
+    let account = deploy();
+    start_cheat_block_number_global(BASE_BLOCK + MAX_PROOF_AGE);
+    cheat_own_login_tx(account, 0);
+    assert_eq!(src6(account).__validate__(array![]), VALIDATED);
+}
+
+#[test]
+#[should_panic(expected: 'login proof too old')]
+fn a_proof_past_the_maximum_age_is_refused() {
+    let account = deploy();
+    start_cheat_block_number_global(BASE_BLOCK + MAX_PROOF_AGE + 1);
+    cheat_own_login_tx(account, 0);
     src6(account).__validate__(array![]);
 }
