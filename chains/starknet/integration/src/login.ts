@@ -35,8 +35,7 @@ const ACCOUNT_CLASS = required("ACCOUNT_CLASS_HASH");
 const NO_EXPIRY = 0n;
 const GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID");
 const LOGIN_PORT = Number(process.env.LOGIN_PORT ?? 5173);
-// A login transaction costs ~1.2 STRK. The tampered run reuses its fee bounds, which the gateway
-// checks against the balance before validation, so the account keeps enough for them
+// A login transaction costs ~1.3 STRK; the gateway also needs its fee bounds, ~3x that, in the balance
 const FUNDING = 5n * 10n ** 18n;
 const PAYMENT = 10n ** 16n;
 // What the account stores for a key that never expires
@@ -245,13 +244,28 @@ async function main(): Promise<boolean> {
     address,
     signer: new DeviceSigner(deviceSecret, expiry),
   });
+  // The gateway checks the fee bounds against the balance before validation, so the account must
+  // hold them for validation to decide
+  const { l1_gas, l2_gas, l1_data_gas } = fee.resourceBounds;
+  const maxFee = [l1_gas, l2_gas, l1_data_gas].reduce(
+    (sum, { max_amount, max_price_per_unit }) =>
+      sum + max_amount * max_price_per_unit,
+    0n,
+  );
+  const shortfall = maxFee - (await balance(address));
+  if (shortfall > 0n) {
+    await provider.waitForTransaction(
+      (await admin.execute([transfer(address, shortfall)])).transaction_hash,
+    );
+  }
   const before = await balance(address);
   let refused = false;
   try {
-    // Fixed bounds, so the gateway's validation decides, not the fee estimate
+    // Fixed bounds skip the fee estimate; tip 0, as the top-up above leaves no room for one
     const tx = await attacker.execute(payment, {
       ...forged,
       resourceBounds: fee.resourceBounds,
+      tip: 0n,
     });
     console.log(`  ACCEPTED: ${tx.transaction_hash}`);
     // Read the balance once it ran, so a fee it paid shows
