@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "sepolia": "node --env-file-if-exists=.env src/sepolia.ts",
+    "test": "node src/login.ts",
     "typecheck": "tsc --noEmit",
     "fmt": "prettier --write src",
     "fmt-check": "prettier --check src"

@@ -1,17 +1,15 @@
-// The login flow on Sepolia, with a real Google login:
+// The login flow on the network the root Makefile sets, against the login checker make deploy
+// wrote down, with a real Google login:
 // 1. the person running the test logs in with Google; the letter's nonce names a new device key
-// 2. the admin deploys a key registry holding Google's current keys and a login checker
-// 3. the dapp's server gives the user's salt; the admin deploys and funds the account at the
+// 2. the dapp's server gives the user's salt; the admin deploys and funds the account at the
 //    login's identity
-// 4. the dapp's server proves LoginChecker.check(letter, ...) in a virtual block
-// 5. the account's first transaction carries the proof, registers the device key and sends STRK
-// 6. a second transaction is signed by the device key alone
-// 7. a proof of the same letter for another identity is refused in validation, at no cost
+// 3. the dapp's server proves LoginChecker.check(letter, ...) in a virtual block
+// 4. the account's first transaction carries the proof, registers the device key and sends STRK
+// 5. a second transaction is signed by the device key alone
+// 6. a proof of the same letter for another identity is refused in validation, at no cost
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
 import {
   Account,
   RpcError,
@@ -24,17 +22,16 @@ import {
   type Signature,
   type V3TransactionDetails,
 } from "starknet";
-import { claims, identity, keyHash, loginNonce } from "@0th/protocol";
+import { claims, googleKeys, identity, loginNonce } from "@0th/protocol";
 import { type Proof, startServer, waitForProver } from "@0th/server";
-import { googleKeys, googleLetter, keyId } from "./google.ts";
+import { googleLetter, keyId } from "./google.ts";
 
-const RPC_URL =
-  process.env.STARKNET_RPC_URL ??
-  "https://sepolia.nodes.starknet.org/rpc/v0_10";
-const PROVER_URL = process.env.PROVER_URL ?? "http://127.0.0.1:3000";
+const RPC_URL = required("RPC_URL");
+const PROVER_URL = required("PROVER_URL");
 const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
-const CLASSES = resolve(import.meta.dirname, "../../contracts/target/release");
+const LOGIN_CHECKER = required("LOGIN_CHECKER_ADDRESS");
+const ACCOUNT_CLASS = required("ACCOUNT_CLASS_HASH");
 const NO_EXPIRY = 0n;
 const GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID");
 const LOGIN_PORT = Number(process.env.LOGIN_PORT ?? 5173);
@@ -63,7 +60,9 @@ const admin = new Account({
 
 function required(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set (see .env.example)`);
+  if (!value) {
+    throw new Error(`${name} is not set: run make integration from the root`);
+  }
   return value;
 }
 
@@ -85,18 +84,6 @@ class DeviceSigner extends Signer {
       ...this.extra,
     ];
   }
-}
-
-async function declare(name: string): Promise<string> {
-  const base = `${CLASSES}/${name}`;
-  const { class_hash, transaction_hash } = await admin.declareIfNot({
-    contract: JSON.parse(readFileSync(`${base}.contract_class.json`, "utf8")),
-    casm: JSON.parse(
-      readFileSync(`${base}.compiled_contract_class.json`, "utf8"),
-    ),
-  });
-  if (transaction_hash) await provider.waitForTransaction(transaction_hash);
-  return class_hash;
 }
 
 /** Not unique: the address depends on the salt, class and calldata, not on the deployer */
@@ -187,8 +174,6 @@ async function proveLogin(
 }
 
 async function main(): Promise<boolean> {
-  await waitForProver(PROVER_URL);
-
   console.log("1. Google login");
   const keys = await googleKeys();
   const deviceSecret = stark.randomAddress();
@@ -204,51 +189,23 @@ async function main(): Promise<boolean> {
   const { aud, sub } = claims(jwt);
   const login = { jwt, deviceKey, expiry: NO_EXPIRY, randomness };
 
-  console.log("2. key registry with Google's keys, login checker");
-  // A fresh registry and checker per run; the real ones are deployed once
-  const registry = await deploy(
-    await declare("registry_Registry"),
-    [admin.address],
-    stark.randomAddress(),
-  );
-  await provider.waitForTransaction(
-    (
-      await admin.execute(
-        [...keys.values()].map((modulus) => ({
-          contractAddress: registry,
-          entrypoint: "renew_key",
-          calldata: [keyHash(modulus)],
-        })),
-      )
-    ).transaction_hash,
-  );
-  const loginChecker = await deploy(
-    await declare("login_checker_LoginChecker"),
-    [registry],
-    stark.randomAddress(),
-  );
-  console.log(`  registry ${registry}\n  login checker ${loginChecker}`);
-
-  console.log("3. salt from the dapp's server, deploy and fund the account");
-  const server = await dappServer(loginChecker);
+  console.log("2. salt from the dapp's server, deploy and fund the account");
+  const server = await dappServer(LOGIN_CHECKER);
   const { salt } = await post<{ salt: string }>(server, "/salt", { jwt });
   const id = identity(aud, sub, BigInt(salt));
   // Anyone may deploy it; its address follows from the identity alone (salt = identity)
-  const address = await deploy(
-    await declare("account_Account"),
-    [id, loginChecker],
-    id,
-  );
+  const address = await deploy(ACCOUNT_CLASS, [id, LOGIN_CHECKER], id);
   await provider.waitForTransaction(
     (await admin.execute([transfer(address, FUNDING)])).transaction_hash,
   );
   console.log(`  account ${address}\n  identity ${id}`);
 
-  console.log("4. prove the login on the dapp's server");
+  console.log("3. prove the login on the dapp's server");
+  await waitForProver(PROVER_URL);
   const proof = await proveLogin(server, login);
   server.close();
 
-  console.log("5. first transaction: proof + device key signature");
+  console.log("4. first transaction: proof + device key signature");
   const expiry = [num.toHex(NO_EXPIRY)];
   const first = new Account({
     provider,
@@ -270,7 +227,7 @@ async function main(): Promise<boolean> {
   const registered = BigInt(stored!) === REGISTERED_NO_EXPIRY;
   console.log(`  device key registered, no expiry: ${registered}`);
 
-  console.log("6. second transaction: device key signature only");
+  console.log("5. second transaction: device key signature only");
   const device = new Account({
     provider,
     address,
@@ -278,9 +235,9 @@ async function main(): Promise<boolean> {
   });
   const ok2 = await succeeded((await device.execute(payment)).transaction_hash);
 
-  console.log("7. tampered: the same letter proved for another identity");
+  console.log("6. tampered: the same letter proved for another identity");
   // A server with another seed gives the user another salt, so another identity
-  const other = await dappServer(loginChecker);
+  const other = await dappServer(LOGIN_CHECKER);
   const forged = await proveLogin(other, login);
   other.close();
   const attacker = new Account({

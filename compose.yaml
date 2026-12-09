@@ -1,0 +1,25 @@
+services:
+  devnet:
+    image: starknetfoundation/starknet-devnet-rs:0.12.0
+    network_mode: host
+    command: [--seed, "0", --port, "${DEVNET_PORT:-}"]
+    healthcheck:
+      test:
+        [
+          CMD,
+          wget,
+          -q,
+          -O,
+          /dev/null,
+          "http://127.0.0.1:${DEVNET_PORT:-}/is_alive",
+        ]
+      interval: 1s
+      retries: 30
+
+  # StarkWare's SNIP-36 prover. RPC_URL and CHAIN_ID, from the network's settings, override its config
+  prover:
+    image: ${PROVER_IMAGE:-}
+    ports: ["127.0.0.1:3000:3000"]
+    environment: [RPC_URL, CHAIN_ID]
+    volumes: [./chains/starknet/prover.json:/etc/config/config.json:ro]
+    command: [--config-file=/etc/config/config.json]

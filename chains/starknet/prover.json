@@ -1,6 +1,4 @@
 {
-  "rpc_node_url": "https://sepolia.nodes.starknet.org/rpc/v0_10",
-  "chain_id": "SN_SEPOLIA",
   "ip": "0.0.0.0",
   "port": 3000,
   "max_concurrent_requests": 1,

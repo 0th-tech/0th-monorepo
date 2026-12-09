@@ -4,6 +4,7 @@ export {
   GOOGLE_KEYS_URL,
   checkCalldata,
   claims,
+  googleKeys,
   identity,
   keyHash,
   limbs,

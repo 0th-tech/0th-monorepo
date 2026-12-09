@@ -1,20 +1,9 @@
 // Gets a real Google letter whose nonce names this run's device key, through one browser login
 import { createServer } from "node:http";
-import { GOOGLE_KEYS_URL, type GoogleKey, rsaModulus } from "@0th/protocol";
 
 // Google shows a bad client id or redirect URI on its own error page and never sends the browser
 // back, so the login gives up after this long
 const LOGIN_TIMEOUT_MIN = 5;
-
-/** Google's current signing keys, by key id */
-export async function googleKeys(): Promise<Map<string, bigint>> {
-  const res = await fetch(GOOGLE_KEYS_URL);
-  if (!res.ok) throw new Error(`Google keys: HTTP ${res.status}`);
-  const { keys } = (await res.json()) as {
-    keys: (GoogleKey & { kid: string })[];
-  };
-  return new Map(keys.map((key) => [key.kid, rsaModulus(key)]));
-}
 
 /** The key id in the letter's header */
 export function keyId(jwt: string): string {

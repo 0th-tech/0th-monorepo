@@ -17,10 +17,8 @@ await startServer(
     seed: Buffer.from(seed, "hex"),
     clientId: need("GOOGLE_CLIENT_ID"),
     loginChecker: need("LOGIN_CHECKER_ADDRESS"),
-    rpcUrl:
-      process.env.STARKNET_RPC_URL ??
-      "https://sepolia.nodes.starknet.org/rpc/v0_10",
-    proverUrl: process.env.PROVER_URL ?? "http://127.0.0.1:3000",
+    rpcUrl: need("RPC_URL"),
+    proverUrl: need("PROVER_URL"),
     provingAccount: {
       address: need("PROVING_ACCOUNT_ADDRESS"),
       privateKey: need("PROVING_ACCOUNT_PRIVATE_KEY"),
