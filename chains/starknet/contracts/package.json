@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "fmt": "prettier --write deploy.ts",
-    "fmt-check": "prettier --check deploy.ts"
+    "fmt": "prettier --write deploy.ts check-builtins.ts",
+    "fmt-check": "prettier --check deploy.ts check-builtins.ts"
   },
   "dependencies": {
     "@0th/protocol": "workspace:*",

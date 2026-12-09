@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["deploy.ts"]
+  "include": ["deploy.ts", "check-builtins.ts"]
 }

@@ -3,9 +3,9 @@
 build:
 	scarb --release build
 
-# Runs each package's test script (rsa generates its test cases first)
-test:
+test: build
 	scarb test
+	node check-builtins.ts
 
 # Run it from the root (make deploy), which sets the network and the deployment file
 deploy: build
