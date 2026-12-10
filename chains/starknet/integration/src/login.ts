@@ -7,6 +7,7 @@
 // 4. the account's first transaction carries the proof, registers the device key and sends STRK
 // 5. a second transaction is signed by the device key alone
 // 6. a proof of the same letter for another identity is refused in validation, at no cost
+// 7. the letter changed to name another Google user cannot be proved: the login checker refuses it
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -22,8 +23,15 @@ import {
   type Signature,
   type V3TransactionDetails,
 } from "starknet";
-import { claims, googleKeys, identity, loginNonce } from "@0th/protocol";
-import { type Proof, startServer, waitForProver } from "@0th/server";
+import {
+  checkCalldata,
+  claims,
+  googleKeys,
+  identity,
+  loginNonce,
+  serializeByteArray,
+} from "@0th/protocol";
+import { type Proof, prove, startServer, waitForProver } from "@0th/server";
 import { googleLetter, keyId } from "./google.ts";
 
 const RPC_URL = required("RPC_URL");
@@ -40,9 +48,11 @@ const FUNDING = 5n * 10n ** 18n;
 const PAYMENT = 10n ** 16n;
 // What the account stores for a key that never expires
 const REGISTERED_NO_EXPIRY = 2n ** 64n - 1n;
-const LOGIN_NOT_PROVED = new RegExp(
-  `login not proved|0x${Buffer.from("login not proved").toString("hex")}`,
-);
+// Cairo may print a panic reason as text or as its hex felt
+const panicked = (reason: string) =>
+  new RegExp(`${reason}|0x${Buffer.from(reason).toString("hex")}`);
+const LOGIN_NOT_PROVED = panicked("login not proved");
+const INVALID_SEAL = panicked("invalid seal");
 
 /** What a transaction needs to carry a proof */
 type ProofDetails = Required<
@@ -172,6 +182,14 @@ async function proveLogin(
   return { proof, proofFacts: proof_facts };
 }
 
+/** The letter without its seal, naming another Google user: what a forger would send */
+function withSub(jwt: string, sub: string): string {
+  const [header, payload] = jwt.split(".") as [string, string];
+  const fields = JSON.parse(Buffer.from(payload, "base64url").toString());
+  const forged = Buffer.from(JSON.stringify({ ...fields, sub }));
+  return `${header}.${forged.toString("base64url")}`;
+}
+
 async function main(): Promise<boolean> {
   console.log("1. Google login");
   const keys = await googleKeys();
@@ -272,7 +290,6 @@ async function main(): Promise<boolean> {
     await provider.waitForTransaction(tx.transaction_hash);
   } catch (e) {
     if (!(e instanceof RpcError) || !e.isType("VALIDATION_FAILURE")) throw e;
-    // Cairo may print the panic reason as text or as its hex felt
     const reason = String(e.baseError.data);
     refused = LOGIN_NOT_PROVED.test(reason);
     console.log(
@@ -282,7 +299,41 @@ async function main(): Promise<boolean> {
   const unchanged = (await balance(address)) === before;
   console.log(`  account balance unchanged: ${unchanged}`);
 
-  return ok1 && registered && ok2 && refused && unchanged;
+  console.log("7. tampered: the letter changed to name another Google user");
+  // Sent straight to the prover, so only the login checker can refuse it, not the dapp's server.
+  // The calldata keeps the real letter's seal and hint
+  const real = await checkCalldata({
+    jwt,
+    modulus: keys.get(keyId(jwt))!,
+    salt: BigInt(salt),
+    deviceKey,
+    expiry: NO_EXPIRY,
+    randomness,
+  });
+  const signed = jwt.slice(0, jwt.lastIndexOf("."));
+  const tampered = [
+    ...serializeByteArray(withSub(signed, `${sub}0`)),
+    ...real.slice(serializeByteArray(signed).length),
+  ];
+  let sealRefused = false;
+  try {
+    await prove(
+      provider,
+      PROVER_URL,
+      { address: admin.address, privateKey: ADMIN_KEY },
+      {
+        contractAddress: LOGIN_CHECKER,
+        entrypoint: "check",
+        calldata: tampered,
+      },
+    );
+    console.log("  PROVED");
+  } catch (e) {
+    sealRefused = INVALID_SEAL.test(String(e));
+    console.log(`  not proved: ${sealRefused ? "invalid seal" : e}`);
+  }
+
+  return ok1 && registered && ok2 && refused && unchanged && sealRefused;
 }
 
 const passed = await main();
