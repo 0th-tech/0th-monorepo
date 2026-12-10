@@ -1,8 +1,23 @@
 services:
+  # Devnet cannot prove, so it accepts any proof and facts unchecked (proof mode none).
+  # A fake prover makes the facts.
+  # Proving reads a past block and waits for 10 more, hence the timed blocks and the state archive
   devnet:
     image: starknetfoundation/starknet-devnet-rs:0.12.0
     network_mode: host
-    command: [--seed, "0", --port, "${DEVNET_PORT:-}"]
+    command:
+      [
+        --seed,
+        "0",
+        --port,
+        "${DEVNET_PORT:-}",
+        --proof-mode,
+        none,
+        --block-generation-on,
+        "1",
+        --state-archive-capacity,
+        full,
+      ]
     healthcheck:
       test:
         [

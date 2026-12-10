@@ -36,11 +36,15 @@ logs:
 deploy:
 	$(MAKE) -C chains/starknet/contracts deploy
 
-# The prover starts first, so it boots during the deploy. It is recreated each run, as it keeps
-# its memory between proofs
+# On devnet the test runs a fake prover itself.
+# Elsewhere the prover starts first, so it boots during the deploy.
+# It is recreated each run, as it keeps its memory between proofs
 integration:
-	@test "$(NETWORK)" != devnet || { echo "make integration needs a devnet prover, not built yet: use NETWORK=sepolia"; exit 1; }
+ifeq ($(NETWORK),devnet)
+	$(COMPOSE) up -d --wait devnet
+else
 	$(COMPOSE) up -d --force-recreate prover
+endif
 	$(MAKE) deploy
 	$(MAKE) integration-test
 
