@@ -38,3 +38,5 @@ services:
     environment: [RPC_URL, CHAIN_ID]
     volumes: [./chains/starknet/prover.json:/etc/config/config.json:ro]
     command: [--config-file=/etc/config/config.json]
+    mem_limit: ${PROVER_MEM_LIMIT:-22g}
+    memswap_limit: ${PROVER_MEM_LIMIT:-22g}
