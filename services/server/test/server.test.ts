@@ -8,7 +8,7 @@ import { saltFrom } from "../src/salt.ts";
 import { CLIENT_ID, SUB, google, letter } from "./letters.ts";
 
 const SEED = new Uint8Array(32).fill(7);
-// Nothing listens there: a request that got as far as proving would fail with 500
+// Nothing listens there: a request that got as far as the chain or the prover would fail with 500
 const NOWHERE = "http://127.0.0.1:9";
 
 const server = await startServer(
@@ -16,9 +16,10 @@ const server = await startServer(
     seed: SEED,
     clientId: CLIENT_ID,
     loginChecker: "0x123",
+    accountClass: "0xabc",
     rpcUrl: NOWHERE,
     proverUrl: NOWHERE,
-    provingAccount: { address: "0x456", privateKey: "0x789" },
+    account: { address: "0x456", privateKey: "0x789" },
     keys: createLocalJWKSet({ keys: [await exportJWK(google.publicKey)] }),
   },
   0,
@@ -48,6 +49,12 @@ test("/salt refuses a letter made for another dapp", async () => {
   const jwt = await letter({ aud: "other dapp" });
 
   assert.equal((await post("/salt", { jwt })).status, 403);
+});
+
+test("/deploy refuses a letter made for another dapp before deploying", async () => {
+  const jwt = await letter({ aud: "other dapp" });
+
+  assert.equal((await post("/deploy", { jwt })).status, 403);
 });
 
 test("/prove refuses a letter made for another dapp before proving", async () => {

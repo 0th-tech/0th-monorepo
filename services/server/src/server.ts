@@ -1,9 +1,15 @@
-// The dapp's server: it gives each user their salt and proves their logins
+// The dapp's server: it gives each user their salt and funded account, and proves their logins
 import type { Server } from "node:http";
-import { GOOGLE_KEYS_URL, checkCalldata, rsaModulus } from "@0th/protocol";
+import {
+  GOOGLE_KEYS_URL,
+  checkCalldata,
+  identity,
+  rsaModulus,
+} from "@0th/protocol";
 import { type JWTVerifyGetKey, createRemoteJWKSet, exportJWK } from "jose";
-import { RpcProvider, constants, num } from "starknet";
-import { type ProvingAccount, prove } from "./prove.ts";
+import { Account, RpcProvider, constants, num } from "starknet";
+import { accountDeployer } from "./deploy.ts";
+import { type ServerAccount, prove } from "./prove.ts";
 import { readLetter, saltFrom } from "./salt.ts";
 import { type Body, Refusal, serve } from "./serve.ts";
 
@@ -14,9 +20,11 @@ export type ServerConfig = {
   clientId: string;
   /** The LoginChecker the dapp's accounts trust */
   loginChecker: string;
+  accountClass: string;
   rpcUrl: string;
   proverUrl: string;
-  provingAccount: ProvingAccount;
+  /** Funded: it deploys and funds new accounts */
+  account: ServerAccount;
   /** Google's keys, unless they are fetched from Google */
   keys?: JWTVerifyGetKey;
 };
@@ -48,9 +56,9 @@ function letter(body: Body): string {
 
 /**
  * POST /salt {jwt} → {salt}: the user's salt, for a letter Google made for this dapp.
- * POST /prove {jwt, device_key, expiry, randomness} → {proof, proof_facts}: a proof that the letter
- * names this device key and expiry, for the user's identity. It answers once a transaction can
- * carry the proof, after 20-40 s
+ * POST /deploy {jwt} → {address}: the user's account. The first call deploys and funds it.
+ * POST /prove {jwt, device_key, expiry, randomness} → {proof, proof_facts}: the login's proof.
+ * It answers once a transaction can carry the proof, after 20-40 s
  */
 export async function startServer(
   config: ServerConfig,
@@ -60,12 +68,27 @@ export async function startServer(
   const keys = config.keys ?? createRemoteJWKSet(new URL(GOOGLE_KEYS_URL));
   const provider = new RpcProvider({ nodeUrl: config.rpcUrl });
   const salt = (sub: string) => saltFrom(config.seed, config.clientId, sub);
+  const deploy = accountDeployer(
+    new Account({
+      provider,
+      address: config.account.address,
+      signer: config.account.privateKey,
+    }),
+    config.accountClass,
+    config.loginChecker,
+  );
 
   return serve(
     {
       "/salt": async (body) => {
         const { sub } = await readLetter(keys, config.clientId, letter(body));
         return { salt: num.toHex(salt(sub)) };
+      },
+      "/deploy": async (body) => {
+        const { sub } = await readLetter(keys, config.clientId, letter(body));
+        return {
+          address: await deploy(identity(config.clientId, sub, salt(sub))),
+        };
       },
       "/prove": async (body) => {
         const jwt = letter(body);
@@ -87,7 +110,7 @@ export async function startServer(
           // The letter does not name this device key, or the login checker cannot read it
           throw new Refusal(403, e instanceof Error ? e.message : String(e));
         }
-        return prove(provider, config.proverUrl, config.provingAccount, {
+        return prove(provider, config.proverUrl, config.account, {
           contractAddress: config.loginChecker,
           entrypoint: "check",
           calldata,

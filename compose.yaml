@@ -40,3 +40,38 @@ services:
     command: [--config-file=/etc/config/config.json]
     mem_limit: ${PROVER_MEM_LIMIT:-22g}
     memswap_limit: ${PROVER_MEM_LIMIT:-22g}
+
+  # MOCK, devnet only. It runs from this checkout, so it needs make tools first
+  fake-prover:
+    image: node:26.10.0-slim
+    network_mode: host
+    environment: [RPC_URL, PROVER_URL]
+    volumes: [.:/repo:ro]
+    working_dir: /repo/chains/starknet/integration
+    command: [node, src/fake-prover.ts]
+
+  server:
+    image: 0th-server
+    build: { context: ., dockerfile: services/server/Dockerfile }
+    network_mode: host
+    environment:
+      SALT_SEED: ${SALT_SEED:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      LOGIN_CHECKER_ADDRESS: ${LOGIN_CHECKER_ADDRESS:-}
+      ACCOUNT_CLASS_HASH: ${ACCOUNT_CLASS_HASH:-}
+      SERVER_ACCOUNT_ADDRESS: ${ADMIN_ADDRESS:-}
+      SERVER_ACCOUNT_PRIVATE_KEY: ${ADMIN_PRIVATE_KEY:-}
+      RPC_URL: ${RPC_URL:-}
+      PROVER_URL: ${PROVER_URL:-}
+      SERVER_PORT: ${SERVER_PORT:-8080}
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:' + process.env.SERVER_PORT).catch(() => process.exit(1))",
+        ]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s

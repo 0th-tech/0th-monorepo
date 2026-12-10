@@ -14,8 +14,7 @@ import {
 // The gateway refuses proof facts whose base block is less than 10 blocks old
 const PROOF_BLOCK_AGE = 10;
 
-/** The account whose transaction the prover runs. The transaction pays no fee: it is never sent */
-export type ProvingAccount = { address: string; privateKey: string };
+export type ServerAccount = { address: string; privateKey: string };
 
 /** The prover's answer, as the transaction that uses it needs it */
 export type Proof = { proof: string; proof_facts: string[] };
@@ -58,7 +57,7 @@ export async function waitForProver(proverUrl: string): Promise<void> {
 export async function prove(
   provider: RpcProvider,
   proverUrl: string,
-  account: ProvingAccount,
+  account: ServerAccount,
   call: Call,
 ): Promise<Proof> {
   const [tip, chainId] = await Promise.all([

@@ -17,11 +17,12 @@ await startServer(
     seed: Buffer.from(seed, "hex"),
     clientId: need("GOOGLE_CLIENT_ID"),
     loginChecker: need("LOGIN_CHECKER_ADDRESS"),
+    accountClass: need("ACCOUNT_CLASS_HASH"),
     rpcUrl: need("RPC_URL"),
     proverUrl: need("PROVER_URL"),
-    provingAccount: {
-      address: need("PROVING_ACCOUNT_ADDRESS"),
-      privateKey: need("PROVING_ACCOUNT_PRIVATE_KEY"),
+    account: {
+      address: need("SERVER_ACCOUNT_ADDRESS"),
+      privateKey: need("SERVER_ACCOUNT_PRIVATE_KEY"),
     },
   },
   port,

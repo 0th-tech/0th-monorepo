@@ -1,0 +1,8 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!services/server/package.json
+!services/server/src
+!packages/protocol/package.json
+!packages/protocol/src

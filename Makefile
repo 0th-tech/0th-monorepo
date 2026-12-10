@@ -1,4 +1,4 @@
-.PHONY: tools test typecheck fmt fmt-check clean devnet prover down logs deploy integration integration-test prover-image-avx2
+.PHONY: tools test typecheck fmt fmt-check clean devnet prover up down logs deploy integration integration-test prover-image-avx2
 
 tools:
 	asdf plugin add nodejs
@@ -25,7 +25,10 @@ devnet:
 	$(COMPOSE) up -d --wait devnet
 
 prover:
-	$(COMPOSE) up -d prover
+	$(COMPOSE) up -d $(PROVER_SERVICE)
+
+up:
+	$(COMPOSE) up -d --build --wait server $(PROVER_SERVICE)
 
 down:
 	$(COMPOSE) down
@@ -36,15 +39,12 @@ logs:
 deploy:
 	$(MAKE) -C chains/starknet/contracts deploy
 
-# On devnet the test runs a fake prover itself.
-# Elsewhere the prover starts first, so it boots during the deploy.
-# It is recreated each run, as it keeps its memory between proofs
+# Recreated each run, as StarkWare's prover keeps its memory between proofs
 integration:
 ifeq ($(NETWORK),devnet)
 	$(COMPOSE) up -d --wait devnet
-else
-	$(COMPOSE) up -d --force-recreate prover
 endif
+	$(COMPOSE) up -d --force-recreate $(PROVER_SERVICE)
 	$(MAKE) deploy
 	$(MAKE) integration-test
 

@@ -1,8 +1,7 @@
 // The login flow on the network the root Makefile sets, against the login checker make deploy
 // wrote down, with a real Google login:
 // 1. the person running the test logs in with Google; the letter's nonce names a new device key
-// 2. the dapp's server gives the user's salt; the admin deploys and funds the account at the
-//    login's identity
+// 2. the dapp's server deploys and funds the account at the login's identity, once
 // 3. the dapp's server proves LoginChecker.check(letter, ...) in a virtual block
 // 4. the account's first transaction carries the proof, registers the device key and sends STRK
 // 5. a second transaction is signed by the device key alone
@@ -31,20 +30,23 @@ import {
   loginNonce,
   serializeByteArray,
 } from "@0th/protocol";
-import { type Proof, prove, startServer, waitForProver } from "@0th/server";
+import {
+  LOGIN_FUNDING,
+  STRK,
+  type Proof,
+  prove,
+  startServer,
+  waitForProver,
+} from "@0th/server";
 import { googleLetter, keyId } from "./google.ts";
 
 const RPC_URL = required("RPC_URL");
 const PROVER_URL = required("PROVER_URL");
-const STRK =
-  "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 const LOGIN_CHECKER = required("LOGIN_CHECKER_ADDRESS");
 const ACCOUNT_CLASS = required("ACCOUNT_CLASS_HASH");
 const NO_EXPIRY = 0n;
 const GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID");
 const LOGIN_PORT = Number(process.env.LOGIN_PORT ?? 5173);
-// A login transaction costs ~1.3 STRK; the gateway also needs its fee bounds, ~3x that, in the balance
-const FUNDING = 5n * 10n ** 18n;
 const PAYMENT = 10n ** 16n;
 // What the account stores for a key that never expires
 const REGISTERED_NO_EXPIRY = 2n ** 64n - 1n;
@@ -95,22 +97,6 @@ class DeviceSigner extends Signer {
   }
 }
 
-/** Not unique: the address depends on the salt, class and calldata, not on the deployer */
-async function deploy(
-  classHash: string,
-  constructorCalldata: string[],
-  salt: string,
-): Promise<string> {
-  const { contract_address, transaction_hash } = await admin.deployContract({
-    classHash,
-    constructorCalldata,
-    salt,
-    unique: false,
-  });
-  await provider.waitForTransaction(transaction_hash);
-  return contract_address;
-}
-
 async function succeeded(transactionHash: string): Promise<boolean> {
   const ok = (await provider.waitForTransaction(transactionHash)).isSuccess();
   console.log(`  ${transactionHash} ${ok ? "SUCCEEDED" : "FAILED"}`);
@@ -134,19 +120,17 @@ async function balance(address: string): Promise<bigint> {
   return BigInt(low!);
 }
 
-/**
- * Runs the dapp's server for this login checker. MOCK: a fresh salt seed per server, where a dapp
- * keeps one seed for good. The admin's account signs the transaction the prover runs
- */
-function dappServer(loginChecker: string): Promise<Server> {
+/** MOCK: a fresh salt seed per server, where a real dapp keeps one seed for good */
+function dappServer(): Promise<Server> {
   return startServer(
     {
       seed: randomBytes(32),
       clientId: GOOGLE_CLIENT_ID,
-      loginChecker,
+      loginChecker: LOGIN_CHECKER,
+      accountClass: ACCOUNT_CLASS,
       rpcUrl: RPC_URL,
       proverUrl: PROVER_URL,
-      provingAccount: { address: admin.address, privateKey: ADMIN_KEY },
+      account: { address: admin.address, privateKey: ADMIN_KEY },
     },
     0,
   );
@@ -206,16 +190,18 @@ async function main(): Promise<boolean> {
   const { aud, sub } = claims(jwt);
   const login = { jwt, deviceKey, expiry: NO_EXPIRY, randomness };
 
-  console.log("2. salt from the dapp's server, deploy and fund the account");
-  const server = await dappServer(LOGIN_CHECKER);
+  console.log("2. the dapp's server deploys and funds the account, once");
+  const server = await dappServer();
   const { salt } = await post<{ salt: string }>(server, "/salt", { jwt });
   const id = identity(aud, sub, BigInt(salt));
-  // Anyone may deploy it; its address follows from the identity alone (salt = identity)
-  const address = await deploy(ACCOUNT_CLASS, [id, LOGIN_CHECKER], id);
-  await provider.waitForTransaction(
-    (await admin.execute([transfer(address, FUNDING)])).transaction_hash,
-  );
+  const { address } = await post<{ address: string }>(server, "/deploy", {
+    jwt,
+  });
   console.log(`  account ${address}\n  identity ${id}`);
+  const again = await post<{ address: string }>(server, "/deploy", { jwt });
+  const fundedOnce =
+    again.address === address && (await balance(address)) === LOGIN_FUNDING;
+  console.log(`  a second deploy sends nothing: ${fundedOnce}`);
 
   console.log("3. prove the login on the dapp's server");
   await waitForProver(PROVER_URL);
@@ -254,7 +240,7 @@ async function main(): Promise<boolean> {
 
   console.log("6. tampered: the same letter proved for another identity");
   // A server with another seed gives the user another salt, so another identity
-  const other = await dappServer(LOGIN_CHECKER);
+  const other = await dappServer();
   const forged = await proveLogin(other, login);
   other.close();
   const attacker = new Account({
@@ -333,7 +319,15 @@ async function main(): Promise<boolean> {
     console.log(`  not proved: ${sealRefused ? "invalid seal" : e}`);
   }
 
-  return ok1 && registered && ok2 && refused && unchanged && sealRefused;
+  return (
+    fundedOnce &&
+    ok1 &&
+    registered &&
+    ok2 &&
+    refused &&
+    unchanged &&
+    sealRefused
+  );
 }
 
 const passed = await main();
