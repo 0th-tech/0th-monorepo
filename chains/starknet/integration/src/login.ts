@@ -25,6 +25,7 @@ import {
   LOGIN_FUNDING,
   STRK,
   type Proof,
+  type ServerAccount,
   prove,
   startServer,
   waitForProver,
@@ -52,11 +53,14 @@ type ProofDetails = Required<
 >;
 
 const provider = new RpcProvider({ nodeUrl: RPC_URL });
-const ADMIN_KEY = required("ADMIN_PRIVATE_KEY");
-const admin = new Account({
+const SERVER_ACCOUNT: ServerAccount = {
+  address: required("SERVER_ACCOUNT_ADDRESS"),
+  privateKey: required("SERVER_ACCOUNT_PRIVATE_KEY"),
+};
+const payer = new Account({
   provider,
-  address: required("ADMIN_ADDRESS"),
-  signer: ADMIN_KEY,
+  address: SERVER_ACCOUNT.address,
+  signer: SERVER_ACCOUNT.privateKey,
 });
 
 function required(name: string): string {
@@ -119,7 +123,7 @@ function dappServer(): Promise<Server> {
       accountClass: ACCOUNT_CLASS,
       rpcUrl: RPC_URL,
       proverUrl: PROVER_URL,
-      account: { address: admin.address, privateKey: ADMIN_KEY },
+      account: SERVER_ACCOUNT,
     },
     0,
   );
@@ -203,7 +207,7 @@ async function main(): Promise<boolean> {
     address,
     signer: new DeviceSigner(deviceSecret, expiry),
   });
-  const payment = [transfer(admin.address, PAYMENT)];
+  const payment = [transfer(payer.address, PAYMENT)];
   const fee = await first.estimateInvokeFee(payment, proof);
   const tx1 = await first.execute(payment, {
     ...proof,
@@ -246,7 +250,7 @@ async function main(): Promise<boolean> {
   const shortfall = maxFee - (await balance(address));
   if (shortfall > 0n) {
     await provider.waitForTransaction(
-      (await admin.execute([transfer(address, shortfall)])).transaction_hash,
+      (await payer.execute([transfer(address, shortfall)])).transaction_hash,
     );
   }
   const before = await balance(address);
@@ -289,16 +293,11 @@ async function main(): Promise<boolean> {
   ];
   let sealRefused = false;
   try {
-    await prove(
-      provider,
-      PROVER_URL,
-      { address: admin.address, privateKey: ADMIN_KEY },
-      {
-        contractAddress: LOGIN_CHECKER,
-        entrypoint: "check",
-        calldata: tampered,
-      },
-    );
+    await prove(provider, PROVER_URL, SERVER_ACCOUNT, {
+      contractAddress: LOGIN_CHECKER,
+      entrypoint: "check",
+      calldata: tampered,
+    });
     console.log("  PROVED");
   } catch (e) {
     sealRefused = INVALID_SEAL.test(String(e));
