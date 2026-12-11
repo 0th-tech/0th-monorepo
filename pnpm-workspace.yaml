@@ -1,6 +1,8 @@
 packages:
   - chains/*/contracts
   - chains/*/integration
+  - chains/*/sdk
+  - examples/*
   - packages/*
   - services/*
 
@@ -11,3 +13,4 @@ catalog:
   prettier: 3.10.1
   starknet: 11.2.0
   typescript: 7.0.2
+  vite: 8.4.1

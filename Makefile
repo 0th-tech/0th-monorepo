@@ -1,4 +1,4 @@
-.PHONY: tools test typecheck fmt fmt-check clean devnet prover up down logs deploy integration integration-test prover-image-avx2
+.PHONY: tools test typecheck fmt fmt-check clean devnet prover up down logs deploy demo integration integration-test prover-image-avx2
 
 tools:
 	asdf plugin add nodejs
@@ -39,6 +39,10 @@ logs:
 deploy:
 	$(MAKE) -C chains/starknet/contracts deploy
 
+# The demo page on http://localhost:5173, for the server make up runs
+demo:
+	$(MAKE) -C examples/demo dev
+
 # Recreated each run, as StarkWare's prover keeps its memory between proofs
 integration:
 ifeq ($(NETWORK),devnet)
@@ -53,26 +57,37 @@ integration-test:
 
 test:
 	$(MAKE) -C packages/protocol test
+	$(MAKE) -C packages/sdk test
+	$(MAKE) -C chains/starknet/sdk test
 	$(MAKE) -C services/server test
 	$(MAKE) -C chains/starknet/contracts test
 
 typecheck:
 	$(MAKE) -C packages/protocol typecheck
+	$(MAKE) -C packages/sdk typecheck
 	$(MAKE) -C services/server typecheck
 	$(MAKE) -C chains/starknet/contracts typecheck
+	$(MAKE) -C chains/starknet/sdk typecheck
 	$(MAKE) -C chains/starknet/integration typecheck
+	$(MAKE) -C examples/demo typecheck
 
 fmt:
 	$(MAKE) -C packages/protocol fmt
+	$(MAKE) -C packages/sdk fmt
 	$(MAKE) -C services/server fmt
 	$(MAKE) -C chains/starknet/contracts fmt
+	$(MAKE) -C chains/starknet/sdk fmt
 	$(MAKE) -C chains/starknet/integration fmt
+	$(MAKE) -C examples/demo fmt
 
 fmt-check:
 	$(MAKE) -C packages/protocol fmt-check
+	$(MAKE) -C packages/sdk fmt-check
 	$(MAKE) -C services/server fmt-check
 	$(MAKE) -C chains/starknet/contracts fmt-check
+	$(MAKE) -C chains/starknet/sdk fmt-check
 	$(MAKE) -C chains/starknet/integration fmt-check
+	$(MAKE) -C examples/demo fmt-check
 
 clean:
 	$(MAKE) -C chains/starknet/contracts clean

@@ -1,7 +1,7 @@
 // The values a login is made of. They must match chains/starknet/contracts/login_checker, or
 // every account moves or every login breaks
 import { init, rsa2048Sha256CalldataBuilder } from "garaga";
-import { byteArray, hash, num } from "starknet";
+import { byteArray, encode, hash, num } from "starknet";
 
 export const GOOGLE_ISS = "https://accounts.google.com";
 /** Google's current signing keys, as a JWK set */
@@ -14,9 +14,10 @@ const LIMB_BITS = 96n;
 const HINT_LEN = 2 * LIMBS + 17 * 2 * LIMBS;
 
 /** A Cairo short string literal such as '0th:nonce': its ASCII bytes as one number */
-function shortString(text: string): bigint {
-  return BigInt(`0x${Buffer.from(text, "ascii").toString("hex")}`);
-}
+const shortString = encode.utf8ToBigInt;
+
+const fromBase64Url = (text: string) =>
+  Uint8Array.fromBase64(text, { alphabet: "base64url" });
 
 /** A Cairo ByteArray as calldata: full 31-byte words, then the last partial word and its length */
 export function serializeByteArray(text: string): string[] {
@@ -79,9 +80,7 @@ export type GoogleKey = { kty?: string; n?: string; e?: string };
 export function rsaModulus(key: GoogleKey): bigint {
   if (key.kty !== "RSA" || !key.n) throw new Error("not an RSA public key");
   if (key.e !== "AQAB") throw new Error(`exponent is not 65537: e ${key.e}`);
-  const modulus = BigInt(
-    `0x${Buffer.from(key.n, "base64url").toString("hex")}`,
-  );
+  const modulus = BigInt(`0x${fromBase64Url(key.n).toHex()}`);
   const bits = modulus.toString(2).length;
   if (bits !== 2048) throw new Error(`key is not 2048 bits: ${bits}`);
   return modulus;
@@ -110,7 +109,7 @@ export function claims(jwt: string): Claims {
   const [, payload] = jwt.split(".");
   if (payload === undefined) throw new Error("not a JWT");
   const { iss, aud, sub, nonce, exp } = JSON.parse(
-    Buffer.from(payload, "base64url").toString("utf8"),
+    new TextDecoder().decode(fromBase64Url(payload)),
   ) as Record<string, unknown>;
   if (
     typeof iss !== "string" ||
@@ -163,7 +162,7 @@ export async function checkCalldata(login: Login): Promise<string[]> {
   await init();
   // Throws unless the seal is valid under modulus
   const hint = rsa2048Sha256CalldataBuilder(
-    BigInt(`0x${Buffer.from(seal, "base64url").toString("hex")}`),
+    BigInt(`0x${fromBase64Url(seal).toHex()}`),
     new TextEncoder().encode(signed),
     modulus,
     false,

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>0th demo</title>
+  </head>
+  <body>
+    <h1>0th demo</h1>
+    <section id="logged-out" hidden>
+      <label>
+        Device key lifetime in hours
+        <input id="hours" type="number" min="2" step="1" placeholder="none" />
+      </label>
+      <button id="login">Log in with Google</button>
+    </section>
+    <section id="logged-in" hidden>
+      <p>Account <code id="address"></code>: <span id="balance"></span> STRK</p>
+      <label>To <input id="to" size="68" /></label>
+      <button id="send">Send 0.01 STRK</button>
+      <button id="logout">Log out</button>
+    </section>
+    <pre id="log"></pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
