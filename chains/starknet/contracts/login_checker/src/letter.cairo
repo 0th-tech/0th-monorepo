@@ -9,8 +9,7 @@ pub struct Claims {
     pub exp: u64,
 }
 
-/// The payload of `header.payload`, the part the seal covers. The header is not read: only RS256
-/// is checked, so `alg` changes nothing
+/// The header is not read: only RS256 is checked, so the header's alg changes nothing
 pub fn payload(signed: @ByteArray) -> ByteArray {
     let mut dot: Option<u32> = None;
     for i in 0..signed.len() {
@@ -22,7 +21,7 @@ pub fn payload(signed: @ByteArray) -> ByteArray {
     base64url_decode(signed, dot.expect('invalid letter') + 1)
 }
 
-/// Unpadded base64url, as in a JWT, from byte `start` of input to its end
+/// Unpadded, as in a JWT
 pub fn base64url_decode(input: @ByteArray, start: u32) -> ByteArray {
     assert((input.len() - start) % 4 != 1, 'invalid base64url');
     let mut out: ByteArray = "";
@@ -69,10 +68,7 @@ fn pow2(bits: u32) -> NonZero<u32> {
     }
 }
 
-/// Reads iss, aud, sub, nonce and exp from a flat JSON object, as Google writes a letter's payload
-///
-/// Strict on purpose, since a login fails safely: it refuses nested objects and arrays, a claim
-/// it reads that appears twice or holds an escape, and anything after the closing brace
+/// Strict, as a refused login is safe: no nesting, no repeated or escaped claim, no trailing text
 pub fn claims(json: @ByteArray) -> Claims {
     let mut at = skip_space(json, 0);
     expect(json, ref at, '{');
@@ -224,8 +220,7 @@ pub fn is_google(iss: @ByteArray) -> bool {
     PartialEq::eq(iss, @google_iss()) || PartialEq::eq(iss, @"accounts.google.com")
 }
 
-/// Fixes the account's address: Poseidon('0th:identity', iss, aud, sub, salt), each string as a
-/// serialized ByteArray, iss always with its scheme
+/// The account's address depends on it. iss is always written with its scheme
 pub fn identity(aud: @ByteArray, sub: @ByteArray, salt: felt252) -> felt252 {
     let mut data: Array<felt252> = array!['0th:identity'];
     google_iss().serialize(ref data);
@@ -235,7 +230,7 @@ pub fn identity(aud: @ByteArray, sub: @ByteArray, salt: felt252) -> felt252 {
     poseidon_hash_span(data.span())
 }
 
-/// The nonce the browser puts in the letter. The randomness keeps Google from seeing the key
+/// The randomness keeps Google from seeing the device key
 pub fn nonce(device_key: felt252, expiry: u64, randomness: felt252) -> felt252 {
     poseidon_hash_span(['0th:nonce', device_key, expiry.into(), randomness].span())
 }
@@ -258,7 +253,6 @@ pub fn parse_hex(text: @ByteArray) -> felt252 {
     value.try_into().expect('invalid nonce')
 }
 
-/// A Google key's name in the registry: Poseidon of its modulus (24 limbs of 96 bits, lowest first)
 pub fn key_hash(modulus: Span<felt252>) -> felt252 {
     poseidon_hash_span(modulus)
 }

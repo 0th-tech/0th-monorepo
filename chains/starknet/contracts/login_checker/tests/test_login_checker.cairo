@@ -13,8 +13,7 @@ const NOW: u64 = 1900000000;
 // 2^96
 const BASE: felt252 = 0x1000000000000000000000000;
 
-/// A login made by packages/protocol/test/make-letter.ts, sealed by a test key: the checker's
-/// arguments, then what TypeScript says the identity, key hash and exp are
+/// Made by packages/protocol/test/make-letter.ts: the arguments, then the expected results
 #[derive(Drop, Clone)]
 struct Login {
     signed: ByteArray,

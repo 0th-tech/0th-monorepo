@@ -124,7 +124,6 @@ test("checkCalldata refuses a seal from another key", async () => {
   await assert.rejects(checkCalldata({ jwt, modulus, ...login }));
 });
 
-/** A URL that serves these keys as Google's key set URL does */
 const served = (keys: object[]) =>
   `data:application/json,${encodeURIComponent(JSON.stringify({ keys }))}`;
 

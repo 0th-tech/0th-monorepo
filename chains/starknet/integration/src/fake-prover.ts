@@ -1,8 +1,3 @@
-// MOCK: stands in for StarkWare's SNIP-36 prover, which cannot read devnet (no storage proofs).
-// It runs the transaction on devnet instead of proving it.
-// It answers as the real prover does: facts in the sequencer's layout, and a dummy proof.
-// The facts hold the hashes of the messages the run sent.
-// Devnet (--proof-mode none) ignores the proof and checks the facts' header as Sepolia does
 import { createServer } from "node:http";
 import { hash, num } from "starknet";
 
@@ -66,7 +61,6 @@ function sentMessages(call: Invocation): Message[] {
   return [...call.messages, ...call.calls.flatMap(sentMessages)];
 }
 
-/** The hash the OS gives an L2→L1 message: Poseidon(from, to, payload length, payload...) */
 function messageHash({ from_address, to_address, payload }: Message): string {
   return num.toHex(
     hash.computePoseidonHashOnElements([

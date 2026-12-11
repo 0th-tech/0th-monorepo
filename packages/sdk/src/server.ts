@@ -1,10 +1,9 @@
-// Client of the dapp's server (services/server)
 import type { Login } from "./google.ts";
 import type { Proof } from "./session.ts";
 
 const hex = (value: bigint) => `0x${value.toString(16)}`;
 
-/** The server answers 403 for a letter only a new login can replace, 500 for a failure a retry can fix */
+/** 403: only a new login can help. 500: a retry may help */
 export class ServerError extends Error {
   status: number;
 
@@ -33,7 +32,6 @@ async function post(serverUrl: string, route: string, body: object) {
   return answer;
 }
 
-/** The user's account. The server deploys and funds it at the first login */
 export async function deployAccount(
   serverUrl: string,
   jwt: string,
@@ -44,7 +42,7 @@ export async function deployAccount(
   return address;
 }
 
-/** The proof that the letter names this device key. The server takes 20-40 s */
+/** Takes 20 to 40 s */
 export async function proveLogin(
   serverUrl: string,
   { jwt, deviceKey, expiry, randomness }: Login & { jwt: string },

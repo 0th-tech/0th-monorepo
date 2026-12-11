@@ -13,24 +13,17 @@ import {
 
 const HOUR = 3600;
 
-/** A key pair on the curve the account checks signatures with. A new one at each login */
 export type DeviceKey = { privateKey: string; publicKey: bigint };
 
 export type LoginConfig = {
-  /** The dapp's Google OAuth client id. Public: this flow has no client secret */
   clientId: string;
   /** This page, as the Google client lists it, trailing slash included */
   redirectUri: string;
-  /** The dapp's server */
   serverUrl: string;
-  /**
-   * Whole hours, 2 or more, until the device key expires. By default it never expires.
-   * The account may refuse the key in its last hour, so the session ends one hour early.
-   */
+  /** 2 or more: the session ends an hour before the key expires. Default: never expires */
   lifetimeHours?: number;
 };
 
-/** The device key's expiry in Unix seconds, or 0 for a key that never expires */
 export function keyExpiry(lifetimeHours?: number): bigint {
   if (lifetimeHours === undefined) return 0n;
   if (!Number.isInteger(lifetimeHours) || lifetimeHours < 2)
@@ -38,7 +31,6 @@ export function keyExpiry(lifetimeHours?: number): bigint {
   return BigInt(Math.floor(Date.now() / 1000) + lifetimeHours * HOUR);
 }
 
-/** Sends the browser to Google, with a nonce that names the device key */
 export function startLogin(config: LoginConfig, deviceKey: DeviceKey): void {
   const expiry = keyExpiry(config.lifetimeHours);
   // Hides the device key from Google, which could otherwise find the account
@@ -66,14 +58,9 @@ async function newSession(
   return session;
 }
 
-// Proofs in flight, by device key
 const proving = new Map<bigint, Promise<Proof>>();
 
-/**
- * The proof the session's first transaction carries.
- * The dapp's server makes it once, and it is stored with the session, so a reload does not prove again.
- * If the server refuses the letter, the session ends with LoginExpired.
- */
+/** Throws LoginExpired if the server refuses the letter */
 export function loginProof(
   session: Session,
   serverUrl: string,
@@ -103,12 +90,7 @@ export function loginProof(
   return proof;
 }
 
-/**
- * The user's session, from Google's answer in the URL or from storage.
- * Undefined if the user is not logged in.
- * After Google's answer, the dapp's server deploys the account.
- * A session without its proof starts proving it in the background.
- */
+/** After a login, it also deploys the account and starts the proof in the background */
 export async function loadSession(
   config: LoginConfig,
 ): Promise<Session | undefined> {

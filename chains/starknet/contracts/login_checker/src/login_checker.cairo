@@ -1,13 +1,6 @@
 #[starknet::interface]
 pub trait ILoginChecker<TContractState> {
-    /// Runs in a SNIP-36 virtual block. Checks a Google letter naming device_key and expiry, then
-    /// sends the L2→L1 message [identity, device_key, expiry] to address 0, which lands in the
-    /// proof's facts for the account to read
-    ///
-    /// signed: the letter without its seal, `header.payload` in base64url
-    /// modulus: the Google key, 24 limbs of 96 bits, lowest first
-    /// rsa_hint: Garaga's hint for the seal (`rsa2048Sha256CalldataBuilder`, without the key)
-    /// randomness: the browser's secret in the letter's nonce
+    /// Sends [identity, device_key, expiry], which the account reads in the proof facts
     fn check(
         ref self: TContractState,
         signed: ByteArray,

@@ -17,7 +17,6 @@ const server = await serve(
 );
 after(() => server.close());
 
-/** Sends body to the route and returns the status and the decoded answer */
 async function post(route: string, body: string, method = "POST") {
   const { port } = server.address() as AddressInfo;
   const res = await fetch(`http://127.0.0.1:${port}${route}`, {

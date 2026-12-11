@@ -17,7 +17,7 @@ export
 
 COMPOSE = docker compose -p 0th-$(NETWORK)
 
-# StarkWare's SNIP-36 prover, at the version Sepolia runs
+# The version Sepolia runs
 PROVER_VERSION ?= APOLLO-0.14.4-RC.14
 PROVER_IMAGE ?= ghcr.io/starkware-libs/starknet-privacy/transaction-prover:$(PROVER_VERSION)
 
@@ -36,16 +36,13 @@ down:
 logs:
 	$(COMPOSE) logs -f
 
-# A new make reads the registry address that deploy.ts writes
 deploy:
 	$(MAKE) -C chains/starknet/contracts deploy
 	$(MAKE) sync-keys
 
-# Renews Google's keys in the registry once, as key sync does every hour
 sync-keys:
 	$(MAKE) -C services/key-sync once
 
-# The demo page on http://localhost:5173, for the server make up runs
 demo:
 	$(MAKE) -C examples/demo dev
 
@@ -103,8 +100,7 @@ clean:
 	$(MAKE) -C chains/starknet/contracts clean
 	rm -f chains/starknet/deployments/devnet.env
 
-# The published prover image needs AVX-512: this builds it for AVX2 CPUs (~15 min, ~20 GB of memory).
-# Then set PROVER_IMAGE to its tag in .env.<network>
+# For CPUs without AVX-512, which the published image needs (about 15 min and 20 GB of memory)
 prover-image-avx2:
 	rm -rf /tmp/0th-sequencer
 	git clone --depth 1 --branch $(PROVER_VERSION) https://github.com/starkware-libs/sequencer /tmp/0th-sequencer

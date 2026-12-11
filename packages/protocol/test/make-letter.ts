@@ -1,8 +1,3 @@
-// TEST ONLY: writes a letter sealed by a throwaway RSA key, in place of Google's, for the login
-// checker's tests. Run again only to change the fixture:
-//   node test/make-letter.ts
-// Output, one felt per line: LoginChecker.check's calldata, then the identity, key hash and exp
-// the checker must agree on
 import { generateKeyPairSync, sign } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,7 +8,6 @@ const OUT = resolve(
   import.meta.dirname,
   "../../../chains/starknet/contracts/login_checker/tests/data/letter.txt",
 );
-// Fixed, so the tests can name them
 const AUD = "test-client.apps.googleusercontent.com";
 const SUB = "123456789012345678901";
 const SALT = 0x5a17n;

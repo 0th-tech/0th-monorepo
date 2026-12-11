@@ -13,7 +13,6 @@ assert_macros = "2.22.0"
 
 [lib]
 
-# The test cases are generated (tests/data/vectors.txt)
 [scripts]
 test = "node tests/vectors.ts && snforge test"
 

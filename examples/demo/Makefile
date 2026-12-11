@@ -1,6 +1,6 @@
 .PHONY: dev typecheck fmt fmt-check
 
-# Run it from the root (make demo), which sets the network
+# Run from the root: make demo
 dev:
 	pnpm run dev
 

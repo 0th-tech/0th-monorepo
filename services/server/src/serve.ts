@@ -1,7 +1,6 @@
 import http from "node:http";
 
-// A failure the caller can fix: 400 for a malformed request, 403 for a refused letter, 413 for a
-// body over MAX_BODY. Any other error answers 500, which a retry can get past
+// A failure the caller can fix. Any other error answers 500, which a retry may fix
 export class Refusal extends Error {
   readonly status: 400 | 403 | 413;
 
@@ -37,7 +36,6 @@ async function readBody(req: http.IncomingMessage): Promise<Body> {
   return body as Body;
 }
 
-/** Serves each route as a POST that takes and returns a JSON object */
 export function serve(
   routes: Record<string, Route>,
   port: number,

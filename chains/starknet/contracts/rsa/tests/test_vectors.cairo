@@ -1,4 +1,3 @@
-//! Runs every case of tests/data/vectors.txt, written by tests/vectors.ts (`make test`)
 use rsa::is_valid_rs256;
 use snforge_std::fs::{FileTrait, read_txt};
 

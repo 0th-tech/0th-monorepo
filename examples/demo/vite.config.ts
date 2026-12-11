@@ -1,6 +1,3 @@
-// The page's dev server.
-// It forwards /api to the dapp's server and /rpc to the network's RPC, so the page needs no CORS.
-// The page never sees the RPC's URL, which may hold a key.
 import { defineConfig } from "vite";
 
 function need(name: string): string {
@@ -22,6 +19,7 @@ export default defineConfig({
         target: `http://127.0.0.1:${process.env.SERVER_PORT ?? 8080}`,
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
+      // The page never sees the RPC's URL, which may hold an API key
       "/rpc": {
         target: rpc.origin,
         changeOrigin: true,

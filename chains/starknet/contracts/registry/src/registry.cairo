@@ -1,4 +1,3 @@
-// A key not renewed for 30 days stops being valid
 pub const KEY_VALIDITY: u64 = 30 * 24 * 3600;
 
 #[starknet::interface]
@@ -10,11 +9,8 @@ pub trait IKeyRegistry<TContractState> {
 
 #[starknet::contract]
 pub mod Registry {
-    // OpenZeppelin
     use openzeppelin_access::accesscontrol::{AccessControlComponent, DEFAULT_ADMIN_ROLE};
     use openzeppelin_introspection::src5::SRC5Component;
-
-    // Starknet
     use starknet::storage::{Map, StorageMapReadAccess, StorageMapWriteAccess};
     use starknet::{ContractAddress, get_block_timestamp};
     use super::KEY_VALIDITY;
@@ -33,7 +29,7 @@ pub mod Registry {
         accesscontrol: AccessControlComponent::Storage,
         #[substorage(v0)]
         src5: SRC5Component::Storage,
-        // A Google key, as login_checker hashes it, to the time it stops being valid; 0 if absent
+        // When each key hash stops being valid; 0 if absent
         keys: Map<felt252, u64>,
     }
 
@@ -48,7 +44,7 @@ pub mod Registry {
         KeyRemoved: KeyRemoved,
     }
 
-    // The admin can add any key (not only Google's), so every change is public for anyone to watch
+    // The admin could add any key, so every change is public
     #[derive(Drop, Debug, PartialEq, starknet::Event)]
     pub struct KeyRenewed {
         #[key]

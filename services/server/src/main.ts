@@ -1,4 +1,3 @@
-// Runs the dapp's server with the settings in the environment (see .env.example)
 import { startServer } from "./server.ts";
 
 function need(name: string): string {

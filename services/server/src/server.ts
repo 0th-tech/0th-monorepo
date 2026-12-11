@@ -1,4 +1,3 @@
-// The dapp's server: it gives each user their salt and funded account, and proves their logins
 import type { Server } from "node:http";
 import {
   GOOGLE_KEYS_URL,
@@ -16,23 +15,19 @@ import { type Body, Refusal, serve } from "./serve.ts";
 export type ServerConfig = {
   /** 32 secret bytes; every account's address depends on them */
   seed: Uint8Array;
-  /** The dapp's Google OAuth client. Letters made for another client are refused */
   clientId: string;
-  /** The LoginChecker the dapp's accounts trust */
   loginChecker: string;
   accountClass: string;
   rpcUrl: string;
   proverUrl: string;
   /** Funded: it deploys and funds new accounts */
   account: ServerAccount;
-  /** Google's keys, unless they are fetched from Google */
   keys?: JWTVerifyGetKey;
 };
 
 const FELT = { limit: constants.PRIME, type: "a field element" };
 const U64 = { limit: 2n ** 64n, type: "a u64" };
 
-/** A number given in a request as a hex or decimal string */
 function number(
   body: Body,
   name: string,
@@ -54,12 +49,6 @@ function letter(body: Body): string {
   return body.jwt;
 }
 
-/**
- * POST /salt {jwt} → {salt}: the user's salt, for a letter Google made for this dapp.
- * POST /deploy {jwt} → {address}: the user's account. The first call deploys and funds it.
- * POST /prove {jwt, device_key, expiry, randomness} → {proof, proof_facts}: the login's proof.
- * It answers once a transaction can carry the proof, after 20-40 s
- */
 export async function startServer(
   config: ServerConfig,
   port: number,

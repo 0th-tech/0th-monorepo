@@ -69,8 +69,7 @@ fn facts_with_count(message_hashes: Span<felt252>, count: u32) -> Span<felt252> 
     facts.span()
 }
 
-/// Makes the next __validate__ look like a login transaction: proof facts holding message,
-/// signed by the device key, with the login's expiry appended
+/// Makes the next __validate__ look like a login transaction
 fn cheat_login_tx(account: ContractAddress, secret: felt252, expiry: u64, message: felt252) {
     let mut signature = sign(secret);
     signature.append(expiry.into());

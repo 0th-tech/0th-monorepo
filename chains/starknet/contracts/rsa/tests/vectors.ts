@@ -1,13 +1,3 @@
-// TEST ONLY: writes tests/data/vectors.txt, the cases test_vectors.cairo checks:
-// - Wycheproof's RSASSA-PKCS1-v1_5 2048-bit SHA-256 vectors, exponent 65537 (tests/data/wycheproof,
-//   Apache-2.0, from github.com/C2SP/wycheproof); "acceptable" cases count as invalid, since the
-//   check takes only the standard encoding
-// - random keys and messages, valid and tampered, judged by Node's own RSA check
-// Hints are computed here, independently of Garaga: every reduction is honest, so a case fails
-// only because its signature is wrong. Run by `make test`; the output is not committed.
-//   node tests/vectors.ts
-// Each case, one felt per line: source, id, expected (1 valid, 0 invalid), message as a
-// serialized ByteArray, modulus as a Span, hint as a Span
 import {
   createHash,
   generateKeyPairSync,
@@ -51,7 +41,7 @@ function pkcs1(message: Uint8Array): bigint {
   return BigInt(`0x0001${"ff".repeat(256 - 3 - tail.length / 2)}00${tail}`);
 }
 
-// s, m, then (q, r) for 16 squarings and one multiplication by s
+// Computed here, not by Garaga: s, m, then (q, r) for 16 squarings and one multiplication by s
 function hint(s: bigint, m: bigint, n: bigint): bigint[] {
   const out = [...limbs(s), ...limbs(m)];
   let x = s;
@@ -92,6 +82,7 @@ type Wycheproof = {
 };
 
 const felts: bigint[] = [];
+// Wycheproof (Apache-2.0). Its "acceptable" cases must fail: only the standard encoding passes
 let wycheproof = 0;
 const file = `${DATA}/wycheproof/rsa_signature_2048_sha256_test.json`;
 for (const group of (JSON.parse(readFileSync(file, "utf8")) as Wycheproof)

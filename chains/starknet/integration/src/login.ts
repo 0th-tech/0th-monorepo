@@ -1,12 +1,3 @@
-// The login flow on the network the root Makefile sets, against the login checker make deploy
-// wrote down, with a real Google login:
-// 1. the person running the test logs in with Google; the letter's nonce names a new device key
-// 2. the dapp's server deploys and funds the account at the login's identity, once
-// 3. the dapp's server proves LoginChecker.check(letter, ...) in a virtual block
-// 4. the account's first transaction carries the proof, registers the device key and sends STRK
-// 5. a second transaction is signed by the device key alone
-// 6. a proof of the same letter for another identity is refused in validation, at no cost
-// 7. the letter changed to name another Google user cannot be proved: the login checker refuses it
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -56,7 +47,6 @@ const panicked = (reason: string) =>
 const LOGIN_NOT_PROVED = panicked("login not proved");
 const INVALID_SEAL = panicked("invalid seal");
 
-/** What a transaction needs to carry a proof */
 type ProofDetails = Required<
   Pick<V3TransactionDetails, "proof" | "proofFacts">
 >;
@@ -77,7 +67,6 @@ function required(name: string): string {
   return value;
 }
 
-/** Signs as the account expects: [device_key, r, s], then extra (the login's expiry) */
 class DeviceSigner extends Signer {
   readonly extra: readonly string[];
 
@@ -136,7 +125,6 @@ function dappServer(): Promise<Server> {
   );
 }
 
-/** Calls the dapp's server as the dapp's page does */
 async function post<T>(
   server: Server,
   route: string,
@@ -248,8 +236,7 @@ async function main(): Promise<boolean> {
     address,
     signer: new DeviceSigner(deviceSecret, expiry),
   });
-  // The gateway checks the fee bounds against the balance before validation, so the account must
-  // hold them for validation to decide
+  // The gateway refuses before validation unless the balance covers the fee bounds
   const { l1_gas, l2_gas, l1_data_gas } = fee.resourceBounds;
   const maxFee = [l1_gas, l2_gas, l1_data_gas].reduce(
     (sum, { max_amount, max_price_per_unit }) =>
@@ -286,8 +273,7 @@ async function main(): Promise<boolean> {
   console.log(`  account balance unchanged: ${unchanged}`);
 
   console.log("7. tampered: the letter changed to name another Google user");
-  // Sent straight to the prover, so only the login checker can refuse it, not the dapp's server.
-  // The calldata keeps the real letter's seal and hint
+  // Sent straight to the prover, so only the login checker can refuse it. It keeps the real seal
   const real = await checkCalldata({
     jwt,
     modulus: keys.get(keyId(jwt))!,

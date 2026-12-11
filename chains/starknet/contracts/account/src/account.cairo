@@ -10,12 +10,9 @@ pub const NO_EXPIRY: u64 = 0xffffffffffffffff;
 /// Validation rounds the block time down to the hour
 pub const EXPIRY_MARGIN: u64 = 3600;
 
-/// Max age in blocks (~1 h on Sepolia) of a login proof's base block, where the letter's expiry and
-/// the registry's keys were checked
+/// About 1 h on Sepolia: the proof checked the letter's expiry and the registry at its base block
 pub const MAX_PROOF_AGE: u64 = 2000;
 
-/// A Starknet account owned by one login identity. A device key joins it with a SNIP-36 proof that
-/// the login checker ran for this identity and key; then the key signs alone
 #[starknet::contract(account)]
 pub mod Account {
     use core::num::traits::Zero;
@@ -47,7 +44,7 @@ pub mod Account {
         src5: SRC5Component::Storage,
         identity: felt252,
         login_checker: ContractAddress,
-        // Device key → expiry; 0 for a key never registered
+        // Each device key's expiry; 0 for a key never registered
         device_keys: Map<felt252, u64>,
     }
 
@@ -85,13 +82,11 @@ pub mod Account {
         assert(get_caller_address().is_zero(), 'invalid caller');
         let tx_info = get_tx_info().unbox();
         let signature = tx_info.signature;
-        // [device_key, r, s], plus the expiry for a login, which carries its proof. Other
-        // transactions may carry proof facts of their own
+        // [device_key, r, s], plus the expiry on a login: proof facts alone do not mean a login
         let is_login = signature.len() == 4;
         assert(is_login || signature.len() == 3, 'invalid signature length');
         let device_key = *signature[0];
-        // A proof only names the key. The signature binds the key to these calls, so a copied proof
-        // cannot carry other calls
+        // The proof names only the key; the signature ties the key to these calls
         if is_login {
             register_device_key(ref self, device_key, *signature[3], tx_info.proof_facts);
         }

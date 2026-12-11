@@ -19,7 +19,6 @@ const config = {
 const deviceKey = { privateKey: "0x1", publicKey: 2n };
 const proof = { proof: "cHJvb2Y=", proof_facts: ["0x3"] };
 
-/** The browser back from Google, with a letter for the login startLogin began */
 function backFromGoogle(state?: string): string {
   const sent = new URL(page.assigned).searchParams;
   const fragment = new URLSearchParams({
@@ -30,7 +29,6 @@ function backFromGoogle(state?: string): string {
   return sent.get("nonce")!;
 }
 
-/** The dapp's server: answers each route and counts the calls. /prove answers with proveStatus */
 function server(proveStatus = 200): Map<string, number> {
   const calls = new Map<string, number>();
   globalThis.fetch = async (url) => {

@@ -7,7 +7,7 @@ test: build
 	scarb test
 	node check-builtins.ts
 
-# Run it from the root (make deploy), which sets the network and the deployment file
+# Run from the root: make deploy
 deploy: build
 	node deploy.ts $(DEPLOYMENT)
 

@@ -3,7 +3,7 @@ import { type Account, RpcError, num } from "starknet";
 export const STRK =
   "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 
-// A login costs ~1.3 STRK, but the gateway wants ~3x that in the balance
+// A login costs about 1.3 STRK, but the gateway wants 3 times that in the balance
 export const LOGIN_FUNDING = 5n * 10n ** 18n;
 
 async function isDeployed(payer: Account, address: string): Promise<boolean> {

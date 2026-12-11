@@ -1,10 +1,7 @@
-// The values a login is made of. They must match chains/starknet/contracts/login_checker, or
-// every account moves or every login breaks
 import { init, rsa2048Sha256CalldataBuilder } from "garaga";
 import { byteArray, encode, hash, num } from "starknet";
 
 export const GOOGLE_ISS = "https://accounts.google.com";
-/** Google's current signing keys, as a JWK set */
 export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 /** Google writes its issuer with or without the scheme */
 export const GOOGLE_ISSUERS = [GOOGLE_ISS, "accounts.google.com"];
@@ -13,13 +10,11 @@ const LIMB_BITS = 96n;
 // Garaga's hint: s, m, then 17 (quotient, remainder) pairs, 24 limbs each
 const HINT_LEN = 2 * LIMBS + 17 * 2 * LIMBS;
 
-/** A Cairo short string literal such as '0th:nonce': its ASCII bytes as one number */
 const shortString = encode.utf8ToBigInt;
 
 const fromBase64Url = (text: string) =>
   Uint8Array.fromBase64(text, { alphabet: "base64url" });
 
-/** A Cairo ByteArray as calldata: full 31-byte words, then the last partial word and its length */
 export function serializeByteArray(text: string): string[] {
   const { data, pending_word, pending_word_len } =
     byteArray.byteArrayFromString(text);
@@ -31,7 +26,6 @@ export function serializeByteArray(text: string): string[] {
   ];
 }
 
-/** Fixes the account's address */
 export function identity(aud: string, sub: string, salt: bigint): string {
   return hash.computePoseidonHashOnElements([
     shortString("0th:identity"),
@@ -42,10 +36,6 @@ export function identity(aud: string, sub: string, salt: bigint): string {
   ]);
 }
 
-/**
- * The nonce the browser sends to Google, as lowercase 0x hex. The randomness keeps Google from
- * seeing the device key, so it cannot find the account
- */
 export function loginNonce(
   deviceKey: bigint,
   expiry: bigint,
@@ -61,7 +51,6 @@ export function loginNonce(
   );
 }
 
-/** A number as 24 limbs of 96 bits, lowest first */
 export function limbs(value: bigint): bigint[] {
   return Array.from(
     { length: LIMBS },
@@ -69,14 +58,12 @@ export function limbs(value: bigint): bigint[] {
   );
 }
 
-/** A Google key's name in the registry */
 export function keyHash(modulus: bigint): string {
   return hash.computePoseidonHashOnElements(limbs(modulus));
 }
 
 export type GoogleKey = { kty?: string; n?: string; e?: string };
 
-/** The modulus of a key the login checker can use: RSA, 2048 bits, exponent 65537 */
 export function rsaModulus(key: GoogleKey): bigint {
   if (key.kty !== "RSA" || !key.n) throw new Error("not an RSA public key");
   if (key.e !== "AQAB") throw new Error(`exponent is not 65537: e ${key.e}`);
@@ -86,10 +73,7 @@ export function rsaModulus(key: GoogleKey): bigint {
   return modulus;
 }
 
-/**
- * Google's current signing keys that the login checker can use (RS256, RSA-2048, exponent 65537),
- * as moduli by key id. The others are skipped, so one odd key does not stop the use of the rest
- */
+/** Skips the keys the checker cannot use, so one odd key does not block the others */
 export async function googleKeys(
   url = GOOGLE_KEYS_URL,
 ): Promise<Map<string, bigint>> {
@@ -140,24 +124,16 @@ export function claims(jwt: string): Claims {
 }
 
 export type Login = {
-  /** The Google ID token */
   jwt: string;
-  /** The key that sealed it */
   modulus: bigint;
   salt: bigint;
   deviceKey: bigint;
-  /** Unix seconds; 0 for a key that never expires */
+  /** Unix seconds; 0 means it never expires */
   expiry: bigint;
-  /** The secret in the letter's nonce */
   randomness: bigint;
 };
 
-/**
- * The calldata of LoginChecker.check for this login. Checks the issuer, expiry, nonce and seal here,
- * so most bad logins fail before anyone proves them. Left to the checker: whether the registry
- * knows the key, and its strict JSON (no nested values, no escapes in the claims it reads, no
- * repeated claim)
- */
+/** Fails early on most bad logins. Only the checker checks the registry and the strict JSON */
 export async function checkCalldata(login: Login): Promise<string[]> {
   const { jwt, modulus, salt, deviceKey, expiry, randomness } = login;
   const parts = jwt.split(".");

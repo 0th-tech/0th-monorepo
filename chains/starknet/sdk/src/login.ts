@@ -5,7 +5,6 @@ import {
 } from "@0th/sdk";
 import { ec } from "starknet";
 
-/** A Stark key pair, the curve the account checks signatures on */
 export function newDeviceKey(): DeviceKey {
   const privateKey = `0x${ec.starkCurve.utils.randomPrivateKey().toHex()}`;
   return {
@@ -14,6 +13,5 @@ export function newDeviceKey(): DeviceKey {
   };
 }
 
-/** Sends the browser to Google, for a new device key */
 export const startLogin = (config: LoginConfig): void =>
   start(config, newDeviceKey());

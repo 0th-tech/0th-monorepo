@@ -1,9 +1,6 @@
-// Fails when a compiled contract can use a builtin that StarkWare's SNIP-36 prover refuses: such a
-// contract passes its tests here but cannot run in a proof
 import { readdirSync, readFileSync } from "node:fs";
 
-// The prover's UNSUPPORTED_BUILTINS at APOLLO-0.14.4-RC.14 (sequencer,
-// starknet_transaction_prover/src/proving/prover.rs): check it again when PROVER_VERSION changes
+// The prover's UNSUPPORTED_BUILTINS: check them again when PROVER_VERSION changes
 const REFUSED = new Set(["ecdsa", "range_check96", "add_mod", "mul_mod"]);
 
 type CompiledClass = {

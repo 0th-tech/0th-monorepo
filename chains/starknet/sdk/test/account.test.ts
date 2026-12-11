@@ -5,7 +5,7 @@ import { Account, RpcProvider, type UniversalDetails, ec } from "starknet";
 import { DeviceAccount, DeviceSigner } from "../src/account.ts";
 import { newDeviceKey } from "../src/login.ts";
 
-// Node has no localStorage, where the SDK keeps the session
+// Node has no localStorage
 const stored = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -34,10 +34,7 @@ const session = (): Session => ({
   },
 });
 
-/**
- * A chain at block tip, where the account holds the device key once a transaction lands.
- * Returns the details of each transaction sent.
- */
+/** A fake chain: the account holds the device key once a transaction lands */
 function chain(t: TestContext, tip: number) {
   const provider = new RpcProvider({ nodeUrl: "http://chain" });
   let registered = false;

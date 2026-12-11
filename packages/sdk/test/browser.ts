@@ -1,4 +1,3 @@
-// Node has no page: these fakes stand in for the browser globals the SDK uses
 function storage(): Storage {
   const items = new Map<string, string>();
   return {
@@ -15,7 +14,6 @@ function storage(): Storage {
 
 export const page = {
   url: new URL("http://localhost:5173/"),
-  /** Where the page last sent the browser */
   assigned: "",
 };
 

@@ -1,10 +1,8 @@
 services:
-  # Devnet cannot prove, so it accepts any proof and facts unchecked (proof mode none).
-  # A fake prover makes the facts.
-  # Proving reads a past block and waits for 10 more, hence the timed blocks and the state archive
   devnet:
     image: starknetfoundation/starknet-devnet-rs:0.12.0
     network_mode: host
+    # Proving waits 10 blocks and reads an old one: a block every second, every old state kept
     command:
       [
         --seed,
@@ -31,7 +29,7 @@ services:
       interval: 1s
       retries: 30
 
-  # StarkWare's SNIP-36 prover. RPC_URL and CHAIN_ID, from the network's settings, override its config
+  # RPC_URL and CHAIN_ID override the network in prover.json
   prover:
     image: ${PROVER_IMAGE:-}
     ports: ["127.0.0.1:3000:3000"]
@@ -41,7 +39,7 @@ services:
     mem_limit: ${PROVER_MEM_LIMIT:-22g}
     memswap_limit: ${PROVER_MEM_LIMIT:-22g}
 
-  # MOCK, devnet only. It runs from this checkout, so it needs make tools first
+  # MOCK, devnet only: the real prover cannot read devnet
   fake-prover:
     image: node:26.10.0-slim
     network_mode: host
@@ -76,7 +74,6 @@ services:
       start_interval: 1s
       interval: 30s
 
-  # Keeps the keys Google serves valid in the registry, with the registry admin's key
   key-sync:
     image: 0th-key-sync
     build: { context: ., dockerfile: services/key-sync/Dockerfile }

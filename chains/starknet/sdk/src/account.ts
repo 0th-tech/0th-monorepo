@@ -44,10 +44,7 @@ export class DeviceSigner extends Signer {
   }
 }
 
-/**
- * The user's account, signed by the session's device key.
- * Until the account has registered the key, a transaction carries the login proof, which registers it.
- */
+/** Until the device key is registered, each transaction carries the login proof */
 export class DeviceAccount extends Account {
   #session: Session;
   readonly #serverUrl: string;
@@ -62,11 +59,7 @@ export class DeviceAccount extends Account {
     this.#serverUrl = serverUrl;
   }
 
-  /**
-   * The login transaction estimates its own fee, so it ignores the fee limits it is given.
-   * It returns once it is in a block, with the key registered.
-   * If the proof is too old to register the key, the session ends with LoginExpired.
-   */
+  /** On a login, ignores the fee limits given and waits for the block. May throw LoginExpired */
   override async execute(
     calls: AllowArray<Call>,
     details: UniversalDetails = {},

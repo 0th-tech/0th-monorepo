@@ -10,8 +10,7 @@ const SEED = Uint8Array.from({ length: 32 }, (_, i) => i);
 test("saltFrom gives each seed, dapp and user their own salt", () => {
   const salt = saltFrom(SEED, CLIENT_ID, SUB);
 
-  // HKDF-SHA256 computed apart, by RFC 5869 on Python's hmac. A change of this value moves every
-  // account to another address
+  // Computed apart, with Python's hmac. If this value changes, every account moves
   assert.equal(
     salt,
     0xc9d78b6d04addb5202204eff63cb0b39ac6d0358a3f70c1c18bf1bd23299cen,

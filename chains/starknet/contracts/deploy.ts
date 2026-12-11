@@ -34,7 +34,6 @@ async function declare(name: string): Promise<string> {
   return class_hash;
 }
 
-/** Deploys at an address set by the class and calldata alone, unless a contract is already there */
 async function deployOnce(
   classHash: string,
   constructorCalldata: string[],

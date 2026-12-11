@@ -1,5 +1,3 @@
-// Client of StarkWare's SNIP-36 prover (transaction-prover), which runs a transaction in a virtual
-// block on top of a real one and proves it
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   Signer,
@@ -16,7 +14,6 @@ const PROOF_BLOCK_AGE = 10;
 
 export type ServerAccount = { address: string; privateKey: string };
 
-/** The prover's answer, as the transaction that uses it needs it */
 export type Proof = { proof: string; proof_facts: string[] };
 
 async function rpc<T>(
@@ -37,7 +34,6 @@ async function rpc<T>(
   return body.result;
 }
 
-/** Waits up to 2 min for the prover to answer, as it does once started */
 export async function waitForProver(proverUrl: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
     try {
@@ -50,10 +46,6 @@ export async function waitForProver(proverUrl: string): Promise<void> {
   throw new Error(`no prover at ${proverUrl}`);
 }
 
-/**
- * Proves call as the account's transaction in a virtual block on a recent block, and returns once
- * a transaction may carry the proof. The transaction is never sent, so every price is 0
- */
 export async function prove(
   provider: RpcProvider,
   proverUrl: string,
@@ -64,13 +56,13 @@ export async function prove(
     provider.getBlockNumber(),
     provider.getChainId(),
   ]);
-  // One block behind the tip: the public RPC's nodes lag each other, so a block one node just
-  // reported may be unknown to the next
+  // The RPC's nodes lag each other: the tip one node reports may be unknown to the next
   const block = tip - 1;
   const nonce = await provider.getNonceForAddress(account.address, block);
+  // The proved transaction is never sent, so it pays nothing
   const resourceBounds: ResourceBoundsBN = {
     l1_gas: { max_amount: 0n, max_price_per_unit: 0n },
-    // A full letter check runs ~146M L2 gas in snforge
+    // A full letter check runs about 146M L2 gas in snforge
     l2_gas: { max_amount: 0x20000000n, max_price_per_unit: 0n },
     l1_data_gas: { max_amount: 0x1b0n, max_price_per_unit: 0n },
   };

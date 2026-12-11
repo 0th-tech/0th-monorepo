@@ -1,12 +1,3 @@
-//! RS256 check (RSA-2048, PKCS#1 v1.5, SHA-256) in plain felt arithmetic
-//!
-//! The SNIP-36 prover refuses the `range_check96`, `add_mod` and `mul_mod` builtins, so this does
-//! not use `core::circuit`. It reads Garaga's `rsa2048Sha256CalldataBuilder` hint: s, m, then
-//! (q, r) for each of the 17 reductions of s^65537 mod n (16 squarings, one multiplication by s).
-//! Each a * b = q * n + r is checked exactly over the integers, so a wrong hint fails
-//!
-//! A number is 24 limbs of 96 bits, lowest first; only the low 2048 bits may be set
-
 use core::sha256::compute_sha256_byte_array;
 
 pub const LIMBS: u32 = 24;
@@ -19,7 +10,7 @@ const TOP_LIMB: u32 = 21;
 const TOP_LIMB_MAX: u128 = 0xffffffff;
 const BASE: NonZero<u256> = 0x1000000000000000000000000;
 
-/// True if signature is a valid RS256 seal of message under modulus (exponent 65537)
+/// Plain felt math: the SNIP-36 prover refuses the builtins core::circuit needs
 pub fn is_valid_rs256(modulus: Span<felt252>, hint: Span<felt252>, message: @ByteArray) -> bool {
     if hint.len() != HINT_LEN || !is_number(modulus) || !is_odd(modulus) || !gt_one(modulus) {
         return false;
@@ -59,7 +50,7 @@ fn take(ref hint: Span<felt252>) -> Span<felt252> {
     number
 }
 
-/// 24 limbs below 2^96, nothing above bit 2047
+/// 24 limbs of 96 bits, lowest first, nothing above bit 2047
 fn is_number(x: Span<felt252>) -> bool {
     if x.len() != LIMBS {
         return false;
@@ -113,11 +104,7 @@ fn lt(a: Span<felt252>, b: Span<felt252>) -> bool {
     false
 }
 
-/// a * b == q * n + r over the integers, all well formed
-///
-/// Each column sums at most 24 products of two 96-bit limbs, below 2^197, so it never wraps in a
-/// felt. Both sides are carried into base 2^96 digit by digit; equal digits and final carries mean
-/// equal integers
+/// a * b == q * n + r over the integers. Each column stays below 2^197, so no felt wraps
 fn is_reduction(
     a: Span<felt252>, b: Span<felt252>, q: Span<felt252>, n: Span<felt252>, r: Span<felt252>,
 ) -> bool {
@@ -152,7 +139,6 @@ fn is_reduction(
     left_carry == right_carry
 }
 
-/// The PKCS#1 v1.5 encoding of a SHA-256 digest, as a number:
 /// 00 01 FF..FF (202 bytes) 00 DigestInfo (19 bytes) digest (32 bytes)
 fn pkcs1_sha256(digest: [u32; 8]) -> Array<felt252> {
     let mut bytes: Array<u8> = array![0x00, 0x01];
@@ -231,7 +217,7 @@ mod tests {
         assert!(!is_reduction(a.span(), a.span(), q.span(), number(1).span(), number(1).span()));
     }
 
-    /// The limbs of Garaga's PKCS#1 constants (`signatures/rsa.cairo`) for an all-zero digest
+    /// The limbs of Garaga's PKCS#1 constants (signatures/rsa.cairo) for an all-zero digest
     #[test]
     fn pkcs1_matches_garaga() {
         let limbs = pkcs1_sha256([0, 0, 0, 0, 0, 0, 0, 0]);

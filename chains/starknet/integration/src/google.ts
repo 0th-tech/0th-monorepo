@@ -1,11 +1,8 @@
-// Gets a real Google letter whose nonce names this run's device key, through one browser login
 import { createServer } from "node:http";
 
-// Google shows a bad client id or redirect URI on its own error page and never sends the browser
-// back, so the login gives up after this long
+// After a bad client id or redirect URI, Google never sends the browser back
 const LOGIN_TIMEOUT_MIN = 5;
 
-/** The key id in the letter's header */
 export function keyId(jwt: string): string {
   const [header] = jwt.split(".");
   const { kid } = JSON.parse(
@@ -15,10 +12,7 @@ export function keyId(jwt: string): string {
   return kid;
 }
 
-/**
- * Serves a localhost page that sends the browser to Google with this nonce, then receives the
- * letter. The Google client must list http://localhost:<port>/ as a redirect URI
- */
+/** The Google client must list http://localhost:<port>/ as a redirect URI */
 export function googleLetter(
   clientId: string,
   nonce: string,
