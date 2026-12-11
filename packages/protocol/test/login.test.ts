@@ -3,10 +3,12 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import {
   checkCalldata,
+  googleKeys,
   identity,
   keyHash,
   limbs,
   loginNonce,
+  rsaModulus,
   serializeByteArray,
 } from "../src/index.ts";
 
@@ -120,4 +122,36 @@ test("checkCalldata refuses a seal from another key", async () => {
   const { jwt } = letter(loginNonce(2n, 0n, 3n));
   const { modulus } = letter("0x0");
   await assert.rejects(checkCalldata({ jwt, modulus, ...login }));
+});
+
+/** A URL that serves these keys as Google's key set URL does */
+const served = (keys: object[]) =>
+  `data:application/json,${encodeURIComponent(JSON.stringify({ keys }))}`;
+
+function rsaKey(kid: string, modulusLength = 2048) {
+  const { publicKey } = generateKeyPairSync("rsa", { modulusLength });
+  return { ...publicKey.export({ format: "jwk" }), kid, alg: "RS256" };
+}
+
+test("googleKeys keeps the keys the login checker can use and skips the others", async () => {
+  const key = rsaKey("good");
+  const keys = await googleKeys(
+    served([
+      key,
+      { kty: "EC", crv: "P-256", kid: "ec", alg: "ES256" },
+      { ...key, kid: "e3", e: "Aw" },
+      { ...key, kid: "rs512", alg: "RS512" },
+      rsaKey("short", 1024),
+    ]),
+  );
+
+  assert.deepEqual(keys, new Map([["good", rsaModulus(key)]]));
+});
+
+test("googleKeys refuses a key set with no key the login checker can use", async () => {
+  await assert.rejects(
+    googleKeys(served([{ kty: "EC", kid: "ec", alg: "ES256" }])),
+    /no key the login checker can use/,
+  );
+  await assert.rejects(googleKeys(served([])), /no key/);
 });

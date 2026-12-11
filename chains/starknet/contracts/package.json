@@ -9,7 +9,6 @@
     "fmt-check": "prettier --check deploy.ts check-builtins.ts"
   },
   "dependencies": {
-    "@0th/protocol": "workspace:*",
     "starknet": "catalog:"
   },
   "devDependencies": {

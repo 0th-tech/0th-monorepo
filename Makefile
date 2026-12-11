@@ -1,4 +1,4 @@
-.PHONY: tools test typecheck fmt fmt-check clean devnet prover up down logs deploy demo integration integration-test prover-image-avx2
+.PHONY: tools test typecheck fmt fmt-check clean devnet prover up down logs deploy sync-keys demo integration integration-test prover-image-avx2
 
 tools:
 	asdf plugin add nodejs
@@ -28,7 +28,7 @@ prover:
 	$(COMPOSE) up -d $(PROVER_SERVICE)
 
 up:
-	$(COMPOSE) up -d --build --wait server $(PROVER_SERVICE)
+	$(COMPOSE) up -d --build --wait server key-sync $(PROVER_SERVICE)
 
 down:
 	$(COMPOSE) down
@@ -36,8 +36,14 @@ down:
 logs:
 	$(COMPOSE) logs -f
 
+# A new make reads the registry address that deploy.ts writes
 deploy:
 	$(MAKE) -C chains/starknet/contracts deploy
+	$(MAKE) sync-keys
+
+# Renews Google's keys in the registry once, as key sync does every hour
+sync-keys:
+	$(MAKE) -C services/key-sync once
 
 # The demo page on http://localhost:5173, for the server make up runs
 demo:
@@ -60,12 +66,14 @@ test:
 	$(MAKE) -C packages/sdk test
 	$(MAKE) -C chains/starknet/sdk test
 	$(MAKE) -C services/server test
+	$(MAKE) -C services/key-sync test
 	$(MAKE) -C chains/starknet/contracts test
 
 typecheck:
 	$(MAKE) -C packages/protocol typecheck
 	$(MAKE) -C packages/sdk typecheck
 	$(MAKE) -C services/server typecheck
+	$(MAKE) -C services/key-sync typecheck
 	$(MAKE) -C chains/starknet/contracts typecheck
 	$(MAKE) -C chains/starknet/sdk typecheck
 	$(MAKE) -C chains/starknet/integration typecheck
@@ -75,6 +83,7 @@ fmt:
 	$(MAKE) -C packages/protocol fmt
 	$(MAKE) -C packages/sdk fmt
 	$(MAKE) -C services/server fmt
+	$(MAKE) -C services/key-sync fmt
 	$(MAKE) -C chains/starknet/contracts fmt
 	$(MAKE) -C chains/starknet/sdk fmt
 	$(MAKE) -C chains/starknet/integration fmt
@@ -84,6 +93,7 @@ fmt-check:
 	$(MAKE) -C packages/protocol fmt-check
 	$(MAKE) -C packages/sdk fmt-check
 	$(MAKE) -C services/server fmt-check
+	$(MAKE) -C services/key-sync fmt-check
 	$(MAKE) -C chains/starknet/contracts fmt-check
 	$(MAKE) -C chains/starknet/sdk fmt-check
 	$(MAKE) -C chains/starknet/integration fmt-check

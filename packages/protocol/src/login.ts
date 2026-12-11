@@ -86,14 +86,30 @@ export function rsaModulus(key: GoogleKey): bigint {
   return modulus;
 }
 
-/** Google's current signing keys, as moduli by key id */
-export async function googleKeys(): Promise<Map<string, bigint>> {
-  const res = await fetch(GOOGLE_KEYS_URL);
+/**
+ * Google's current signing keys that the login checker can use (RS256, RSA-2048, exponent 65537),
+ * as moduli by key id. The others are skipped, so one odd key does not stop the use of the rest
+ */
+export async function googleKeys(
+  url = GOOGLE_KEYS_URL,
+): Promise<Map<string, bigint>> {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Google keys: HTTP ${res.status}`);
-  const { keys } = (await res.json()) as {
-    keys: (GoogleKey & { kid: string })[];
-  };
-  return new Map(keys.map((key) => [key.kid, rsaModulus(key)]));
+  const { keys } = (await res.json()) as { keys?: unknown };
+  if (!Array.isArray(keys)) throw new Error("Google's key set has no keys");
+  const usable = new Map<string, bigint>();
+  for (const key of keys as (GoogleKey & { kid?: string; alg?: string })[]) {
+    try {
+      if (key.alg !== "RS256") throw new Error(`alg is not RS256: ${key.alg}`);
+      usable.set(String(key.kid), rsaModulus(key));
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : e;
+      console.warn(`Google key ${key?.kid} skipped: ${reason}`);
+    }
+  }
+  if (!usable.size)
+    throw new Error("Google serves no key the login checker can use");
+  return usable;
 }
 
 export type Claims = {

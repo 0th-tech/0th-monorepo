@@ -192,9 +192,6 @@ importers:
 
   chains/starknet/contracts:
     dependencies:
-      '@0th/protocol':
-        specifier: workspace:*
-        version: link:../../../packages/protocol
       starknet:
         specifier: 'catalog:'
         version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
@@ -296,6 +293,25 @@ importers:
       '@0th/protocol':
         specifier: workspace:*
         version: link:../protocol
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  services/key-sync:
+    dependencies:
+      '@0th/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      starknet:
+        specifier: 'catalog:'
+        version: 11.2.0(typescript@7.0.2)(zod@4.6.7)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

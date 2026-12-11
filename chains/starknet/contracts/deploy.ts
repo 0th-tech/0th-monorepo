@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Account, RpcError, RpcProvider, hash, logger } from "starknet";
-import { googleKeys, keyHash } from "@0th/protocol";
 
 logger.setLogLevel("ERROR");
 
@@ -65,19 +64,6 @@ async function deployOnce(
 const registry = await deployOnce(await declare("registry_Registry"), [
   admin.address,
 ]);
-// A key stays valid for 30 days after its last renewal
-const keys = await googleKeys();
-await provider.waitForTransaction(
-  (
-    await admin.execute(
-      [...keys.values()].map((modulus) => ({
-        contractAddress: registry,
-        entrypoint: "renew_key",
-        calldata: [keyHash(modulus)],
-      })),
-    )
-  ).transaction_hash,
-);
 const loginChecker = await deployOnce(
   await declare("login_checker_LoginChecker"),
   [registry],

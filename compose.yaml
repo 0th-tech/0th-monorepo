@@ -75,3 +75,15 @@ services:
       start_period: 30s
       start_interval: 1s
       interval: 30s
+
+  # Keeps the keys Google serves valid in the registry, with the registry admin's key
+  key-sync:
+    image: 0th-key-sync
+    build: { context: ., dockerfile: services/key-sync/Dockerfile }
+    network_mode: host
+    environment: [RPC_URL, REGISTRY_ADDRESS, ADMIN_ADDRESS, ADMIN_PRIVATE_KEY]
+    healthcheck:
+      test: [CMD, test, -f, /tmp/healthy]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
