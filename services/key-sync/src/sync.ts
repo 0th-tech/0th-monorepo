@@ -3,6 +3,9 @@ import { Account, RpcProvider } from "starknet";
 
 // A renewal keeps a key valid for 30 days, so renewing once a day leaves a wide margin
 const RENEW_ALL_EVERY_MS = 24 * 60 * 60 * 1000;
+const EVERY_MS = 60 * 60 * 1000;
+// A failed pass may leave a new Google key refused, so it cannot wait an hour
+const RETRY_MS = 5 * 60 * 1000;
 
 export type Registry = {
   isKey(hash: string): Promise<boolean>;
@@ -27,6 +30,14 @@ export function keySync(registry: Registry, keysUrl: string) {
     if (all) renewedAllAt = now;
     return { served, renewed };
   };
+}
+
+export async function repeat(pass: () => Promise<boolean>): Promise<never> {
+  for (;;) {
+    const wait = (await pass()) ? EVERY_MS : RETRY_MS;
+    // A named import of timers/promises would escape the test's fake timers
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
 
 export function starknetRegistry(config: {

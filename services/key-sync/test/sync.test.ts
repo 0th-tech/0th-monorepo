@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { type Registry, keySync } from "../src/sync.ts";
+import { type Registry, keySync, repeat } from "../src/sync.ts";
 import { rsaKey, served } from "./google.ts";
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 function fakeRegistry() {
   const known = new Set<string>();
@@ -64,4 +65,21 @@ test("keySync tries the daily renewal again after a failed one", async () => {
   await assert.rejects(pass(), /rpc down/);
   failing.mock.restore();
   assert.equal((await pass()).renewed.length, 1);
+});
+
+test("repeat tries a failed pass again after five minutes, and a good one after an hour", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const results = [false, true];
+  let passes = 0;
+  void repeat(async () => results[passes++] ?? true);
+  const passesAfter = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await new Promise(setImmediate);
+    return passes;
+  };
+
+  assert.equal(await passesAfter(0), 1);
+  assert.equal(await passesAfter(5 * MINUTE_MS), 2);
+  assert.equal(await passesAfter(HOUR_MS - MINUTE_MS), 2);
+  assert.equal(await passesAfter(MINUTE_MS), 3);
 });
