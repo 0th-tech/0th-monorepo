@@ -95,6 +95,41 @@ test("the login transaction carries the proof and estimates its own fee; later o
   assert.deepEqual(sent[1], {});
 });
 
+test("a transaction sent while the login is on its way waits for it, then goes without the proof", async (t) => {
+  const { provider, sent } = chain(t, BASE_BLOCK + 50);
+  const account = new DeviceAccount(provider, session(), "http://server");
+
+  await Promise.all([account.execute(transfer), account.execute(transfer)]);
+
+  assert.deepEqual(sent, [
+    { proof: "cHJvb2Y=", proofFacts, skipValidate: false },
+    {},
+  ]);
+});
+
+test("a fee estimate before the login prices the login transaction; later ones do not", async (t) => {
+  const { provider } = chain(t, BASE_BLOCK + 50);
+  const estimated: UniversalDetails[] = [];
+  t.mock.method(
+    Account.prototype,
+    "estimateInvokeFee",
+    async (_: unknown, details: UniversalDetails) => {
+      estimated.push(details);
+      return {};
+    },
+  );
+  const account = new DeviceAccount(provider, session(), "http://server");
+
+  await account.estimateInvokeFee(transfer);
+  await account.execute(transfer);
+  await account.estimateInvokeFee(transfer);
+
+  assert.deepEqual(estimated, [
+    { proof: "cHJvb2Y=", proofFacts, skipValidate: false },
+    {},
+  ]);
+});
+
 test("a proof too old for the account ends the session with LoginExpired", async (t) => {
   const { provider, sent } = chain(t, BASE_BLOCK + 2000);
   const account = new DeviceAccount(provider, session(), "http://server");

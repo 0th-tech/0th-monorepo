@@ -48,6 +48,8 @@ export class DeviceSigner extends Signer {
 export class DeviceAccount extends Account {
   #session: Session;
   readonly #serverUrl: string;
+  // A second login would be refused, as the first one registers the key
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(provider: RpcProvider, session: Session, serverUrl: string) {
     super({
@@ -60,12 +62,40 @@ export class DeviceAccount extends Account {
   }
 
   /** On a login, ignores the fee limits given and waits for the block. May throw LoginExpired */
-  override async execute(
+  override execute(calls: AllowArray<Call>, details: UniversalDetails = {}) {
+    return this.#oneLoginAtATime(async () => {
+      const login = await this.#login(details);
+      if (!login) return super.execute(calls, details);
+      const sent = await login.account.execute(calls, login.details);
+      // Until the key is registered, the next transaction would carry the proof again
+      await this.provider.waitForTransaction(sent.transaction_hash);
+      await this.#loginDone();
+      return sent;
+    });
+  }
+
+  /** On a login, prices the login transaction, proof included. May throw LoginExpired */
+  override estimateInvokeFee(
     calls: AllowArray<Call>,
     details: UniversalDetails = {},
   ) {
-    if (!this.#session.login || (await this.#loginDone()))
-      return super.execute(calls, details);
+    return this.#oneLoginAtATime(async () => {
+      const login = await this.#login(details);
+      if (!login) return super.estimateInvokeFee(calls, details);
+      return login.account.estimateInvokeFee(calls, login.details);
+    });
+  }
+
+  #oneLoginAtATime<T>(task: () => Promise<T>): Promise<T> {
+    // execute estimates its fee through here, so a queued estimate would wait on itself
+    if (!this.#session.login) return task();
+    const done = this.#queue.then(task);
+    this.#queue = done.catch(() => {});
+    return done;
+  }
+
+  async #login(details: UniversalDetails) {
+    if (!this.#session.login || (await this.#loginDone())) return undefined;
     const { proof, proofFacts } = await loginProof(
       this.#session,
       this.#serverUrl,
@@ -75,23 +105,17 @@ export class DeviceAccount extends Account {
       throw new LoginExpired();
     }
     const { deviceKey, expiry } = this.#session;
-    const login = new Account({
+    const account = new Account({
       provider: this.provider,
       address: this.address,
       signer: new DeviceSigner(deviceKey.privateKey, [num.toHex(expiry)]),
     });
     // Validation writes the key, so a fee estimated without it is too low
     const { resourceBounds: _, ...rest } = details;
-    const sent = await login.execute(calls, {
-      ...rest,
-      proof,
-      proofFacts,
-      skipValidate: false,
-    });
-    // Until the key is registered, the next transaction would carry the proof again
-    await this.provider.waitForTransaction(sent.transaction_hash);
-    await this.#loginDone();
-    return sent;
+    return {
+      account,
+      details: { ...rest, proof, proofFacts, skipValidate: false },
+    };
   }
 
   // Whether the account still accepts the proof once the transaction lands
