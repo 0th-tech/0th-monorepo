@@ -1,6 +1,7 @@
+import { ensureDeclared, ensureDeployed, loadNetwork } from "../src/index.ts";
 import { mkdir, writeFile } from "node:fs/promises";
-import { ensureDeclared, ensureDeployed } from "./contracts.ts";
-import { deployer, deploymentFile } from "./network.ts";
+
+const { deployer, deploymentFile } = await loadNetwork();
 
 const accountClass = await ensureDeclared(deployer, "account_Account");
 const registry = await ensureDeployed(deployer, "registry_Registry", [

@@ -1,0 +1,19 @@
+{
+  "name": "@0th/starknet-tooling",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "deploy-contracts": "node scripts/deploy-contracts.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "starknet": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

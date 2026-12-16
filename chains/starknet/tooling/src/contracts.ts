@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type Account, RpcError } from "starknet";
 
-const build = new URL("../contracts/target/dev/", import.meta.url);
+const build = new URL("../../contracts/target/dev/", import.meta.url);
 
 async function readBuild(file: string) {
   return JSON.parse(await readFile(new URL(file, build), "utf8"));

@@ -1,5 +1,5 @@
 COMPOSE = docker compose -p 0th-$(NETWORK)
-NETWORK ?= devnet
+export NETWORK ?= devnet
 
 devnet-up:
 	$(COMPOSE) up -d --wait devnet
@@ -12,8 +12,17 @@ devnet-restart: devnet-down devnet-up
 devnet-logs:
 	$(COMPOSE) logs -f
 
+test:
+	scarb --manifest-path chains/starknet/contracts/Scarb.toml fmt --check
+	scarb --manifest-path chains/starknet/contracts/Scarb.toml test
+	pnpm -r run typecheck
+	pnpm -r run test
+
 deploy-contracts:
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml build
-	NETWORK=$(NETWORK) pnpm --filter @0th/starknet-scripts run deploy-contracts
+	pnpm --filter @0th/starknet-tooling run deploy-contracts
 
-.PHONY: devnet-up devnet-down devnet-restart devnet-logs deploy-contracts
+integration:
+	pnpm --filter @0th/integration run integration
+
+.PHONY: devnet-up devnet-down devnet-restart devnet-logs test deploy-contracts integration

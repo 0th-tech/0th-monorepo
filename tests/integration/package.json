@@ -1,0 +1,19 @@
+{
+  "name": "@0th/integration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "integration": "vitest run",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@0th/starknet-tooling": "workspace:*",
+    "starknet": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
