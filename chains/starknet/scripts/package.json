@@ -1,0 +1,15 @@
+{
+  "name": "@0th/starknet-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy-contracts": "node deploy-contracts.ts"
+  },
+  "dependencies": {
+    "starknet": "11.14.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

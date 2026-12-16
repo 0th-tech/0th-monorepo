@@ -16,6 +16,7 @@ assert_macros = "2.22.0"
 
 [[target.starknet-contract]]
 sierra = true
+casm = true
 
 [scripts]
 test.workspace = true

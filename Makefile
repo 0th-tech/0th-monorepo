@@ -12,4 +12,8 @@ devnet-restart: devnet-down devnet-up
 devnet-logs:
 	$(COMPOSE) logs -f
 
-.PHONY: devnet-up devnet-down devnet-restart devnet-logs
+deploy-contracts:
+	scarb --manifest-path chains/starknet/contracts/Scarb.toml build
+	NETWORK=$(NETWORK) pnpm --filter @0th/starknet-scripts run deploy-contracts
+
+.PHONY: devnet-up devnet-down devnet-restart devnet-logs deploy-contracts
