@@ -10,6 +10,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@0th/sdk": "workspace:*",
     "starknet": "catalog:"
   },
   "devDependencies": {

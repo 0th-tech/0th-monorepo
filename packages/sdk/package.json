@@ -2,12 +2,17 @@
   "name": "@0th/sdk",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc"
   },
+  "dependencies": {
+    "starknet": "catalog:"
+  },
   "devDependencies": {
-    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

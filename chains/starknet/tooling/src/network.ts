@@ -4,6 +4,15 @@ import { Account } from "starknet";
 
 const NETWORKS = ["devnet", "sepolia"];
 
+export type Deployment = {
+  account: { classHash: string };
+  registry: { classHash: string; address: string };
+};
+
+export async function readDeployment(file: URL): Promise<Deployment> {
+  return JSON.parse(await readFile(file, "utf8"));
+}
+
 export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
   if (!NETWORKS.includes(name)) {
     throw new Error(

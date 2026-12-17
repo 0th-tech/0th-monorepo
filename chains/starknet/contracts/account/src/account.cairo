@@ -134,6 +134,19 @@ pub mod Account {
         }
     }
 
+    // Without this check, anyone could deploy the account
+    #[external(v0)]
+    fn __validate_deploy__(
+        self: @ContractState,
+        class_hash: felt252,
+        contract_address_salt: felt252,
+        owner_key: felt252,
+    ) -> felt252 {
+        let tx_info = get_tx_info().unbox();
+        assert(self.is_valid(tx_info.transaction_hash, tx_info.signature), 'invalid signature');
+        VALIDATED
+    }
+
     #[generate_trait]
     impl InternalImpl of InternalTrait {
         // __validate__ sees time rounded down to the hour, so a key lasts up to an hour past expiry

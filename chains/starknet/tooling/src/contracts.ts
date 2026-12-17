@@ -1,3 +1,4 @@
+import { waitForSuccess } from "@0th/sdk";
 import { readFile } from "node:fs/promises";
 import { type Account, RpcError } from "starknet";
 
@@ -5,12 +6,6 @@ const build = new URL("../../contracts/target/dev/", import.meta.url);
 
 async function readBuild(file: string) {
   return JSON.parse(await readFile(new URL(file, build), "utf8"));
-}
-
-async function waitForSuccess(account: Account, transactionHash: string) {
-  const receipt = await account.provider.waitForTransaction(transactionHash);
-  if (!receipt.isSuccess())
-    throw new Error(`transaction ${transactionHash} failed`);
 }
 
 async function isDeployed(account: Account, address: string) {
@@ -32,7 +27,7 @@ export async function ensureDeclared(
     casm: await readBuild(`${name}.compiled_contract_class.json`),
   });
   if (transaction_hash) {
-    await waitForSuccess(account, transaction_hash);
+    await waitForSuccess(account.provider, transaction_hash);
     console.log(`declared ${name} ${class_hash}`);
   } else {
     console.log(`${name} ${class_hash} is already declared`);
@@ -58,7 +53,7 @@ export async function ensureDeployed(
     console.log(`${name} ${address} is already deployed`);
   } else {
     const { transaction_hash } = await account.execute(calls);
-    await waitForSuccess(account, transaction_hash);
+    await waitForSuccess(account.provider, transaction_hash);
     console.log(`deployed ${name} ${address}`);
   }
   return { classHash, address };

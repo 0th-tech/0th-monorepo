@@ -5,7 +5,10 @@ use account::account::{IAccountDispatcher, IAccountDispatcherTrait, PROOF_VALIDI
 use core::poseidon::poseidon_hash_span;
 
 // Openzeppelin
-use openzeppelin_interfaces::account::accounts::{ISRC6Dispatcher, ISRC6DispatcherTrait, ISRC6_ID};
+use openzeppelin_interfaces::account::accounts::{
+    IDeployableDispatcher, IDeployableDispatcherTrait, ISRC6Dispatcher, ISRC6DispatcherTrait,
+    ISRC6_ID,
+};
 use openzeppelin_interfaces::introspection::{ISRC5Dispatcher, ISRC5DispatcherTrait};
 
 // Foundry
@@ -172,4 +175,30 @@ fn test_validate_rejects_a_signature_from_another_key() {
 
     // Validate it (should panic)
     ISRC6Dispatcher { contract_address: account.contract_address }.__validate__(array![]);
+}
+
+#[test]
+fn test_validate_deploy_accepts_the_owner_key() {
+    let account = deploy_account();
+
+    // Deployment signed by the owner key
+    cheat_signature(account.contract_address, public_key(OWNER_SECRET), OWNER_SECRET);
+
+    // Verify the account accepts it
+    let result = IDeployableDispatcher { contract_address: account.contract_address }
+        .__validate_deploy__('class hash', 0, public_key(OWNER_SECRET));
+    assert_eq!(result, starknet::VALIDATED);
+}
+
+#[test]
+#[should_panic(expected: 'invalid signature')]
+fn test_validate_deploy_rejects_a_key_that_is_not_registered() {
+    let account = deploy_account();
+
+    // Deployment correctly signed, but by an unregistered key
+    cheat_signature(account.contract_address, public_key(UNREGISTERED_SECRET), UNREGISTERED_SECRET);
+
+    // Validate it (should panic)
+    IDeployableDispatcher { contract_address: account.contract_address }
+        .__validate_deploy__('class hash', 0, public_key(OWNER_SECRET));
 }
