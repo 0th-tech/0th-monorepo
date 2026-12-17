@@ -1,0 +1,19 @@
+services:
+  devnet:
+    image: starknetfoundation/starknet-devnet-rs:0.12.0
+    network_mode: host
+    command:
+      [
+        --seed,
+        "0",
+        --port,
+        "5050",
+        --proof-mode,
+        none,
+        --block-generation-on,
+        "1",
+      ]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:5050/is_alive"]
+      interval: 1s
+      retries: 30

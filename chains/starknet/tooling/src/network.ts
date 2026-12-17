@@ -1,0 +1,42 @@
+import { readFile } from "node:fs/promises";
+import { parseEnv } from "node:util";
+import { Account } from "starknet";
+
+const NETWORKS = ["devnet", "sepolia"];
+
+export type Deployment = {
+  account: { classHash: string };
+  registry: { classHash: string; address: string };
+};
+
+export async function readDeployment(file: URL): Promise<Deployment> {
+  return JSON.parse(await readFile(file, "utf8"));
+}
+
+export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
+  if (!NETWORKS.includes(name)) {
+    throw new Error(
+      `unknown NETWORK ${name}, expected one of: ${NETWORKS.join(", ")}`,
+    );
+  }
+  const settings = parseEnv(
+    await readFile(new URL(`../../.env.${name}`, import.meta.url), "utf8"),
+  );
+  const env = (key: string) => {
+    const value = settings[key];
+    if (!value) throw new Error(`${key} is missing from .env.${name}`);
+    return value;
+  };
+
+  return {
+    deployer: new Account({
+      provider: {
+        nodeUrl: env("STARKNET_RPC_URL"),
+        transactionRetryIntervalFallback: 1000,
+      },
+      address: env("DEPLOYER_ADDRESS"),
+      signer: env("DEPLOYER_PRIVATE_KEY"),
+    }),
+    deploymentFile: new URL(`../../deployments/${name}.json`, import.meta.url),
+  };
+}
