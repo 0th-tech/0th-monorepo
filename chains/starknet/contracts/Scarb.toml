@@ -6,6 +6,3 @@ test = "snforge test"
 
 [workspace.tool.scarb]
 allow-prebuilt-plugins = ["snforge_std"]
-
-[profile.release.cairo]
-sierra-replace-ids = true

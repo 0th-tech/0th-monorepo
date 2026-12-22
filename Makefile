@@ -1,4 +1,4 @@
-COMPOSE = docker compose -p 0th-$(NETWORK)
+COMPOSE = docker compose -p 0th-devnet
 export NETWORK ?= devnet
 
 unexport STARKNET_RPC_URL

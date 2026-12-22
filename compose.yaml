@@ -1,7 +1,6 @@
 services:
   devnet:
     image: starknetfoundation/starknet-devnet-rs:0.12.0
-    network_mode: host
     command:
       [
         --seed,
@@ -13,6 +12,7 @@ services:
         --block-generation-on,
         "1",
       ]
+    ports: ["127.0.0.1:5050:5050"]
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:5050/is_alive"]
       interval: 1s
