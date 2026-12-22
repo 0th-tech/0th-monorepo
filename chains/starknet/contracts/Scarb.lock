@@ -5,10 +5,18 @@ version = 1
 name = "account"
 version = "0.1.0"
 dependencies = [
+ "login_checker",
  "openzeppelin_account",
  "openzeppelin_interfaces",
  "openzeppelin_introspection",
  "openzeppelin_utils",
+ "snforge_std",
+]
+
+[[package]]
+name = "login_checker"
+version = "0.1.0"
+dependencies = [
  "snforge_std",
 ]
 

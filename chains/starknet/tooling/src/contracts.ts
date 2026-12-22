@@ -1,21 +1,11 @@
-import { waitForSuccess } from "@0th/sdk";
+import { isDeployed, waitForSuccess } from "@0th/sdk";
 import { readFile } from "node:fs/promises";
-import { type Account, RpcError } from "starknet";
+import type { Account } from "starknet";
 
 const build = new URL("../../contracts/target/dev/", import.meta.url);
 
 async function readBuild(file: string) {
   return JSON.parse(await readFile(new URL(file, build), "utf8"));
-}
-
-async function isDeployed(account: Account, address: string) {
-  try {
-    await account.provider.getClassHashAt(address);
-    return true;
-  } catch (e) {
-    if (e instanceof RpcError && e.isType("CONTRACT_NOT_FOUND")) return false;
-    throw e;
-  }
 }
 
 export async function ensureDeclared(
@@ -49,7 +39,7 @@ export async function ensureDeployed(
     { classHash, salt: "0x0", unique: false, constructorCalldata },
     account.address,
   );
-  if (await isDeployed(account, address)) {
+  if (await isDeployed(account.provider, address)) {
     console.log(`${name} ${address} is already deployed`);
   } else {
     const { transaction_hash } = await account.execute(calls);

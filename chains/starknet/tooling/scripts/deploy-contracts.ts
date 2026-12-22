@@ -10,6 +10,11 @@ const { deployer, deploymentFile } = await loadNetwork();
 
 const deployment: Deployment = {
   account: { classHash: await ensureDeclared(deployer, "account_Account") },
+  loginChecker: await ensureDeployed(
+    deployer,
+    "login_checker_LoginChecker",
+    [],
+  ),
   registry: await ensureDeployed(deployer, "registry_Registry", [
     deployer.address,
   ]),

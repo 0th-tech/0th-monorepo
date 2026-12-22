@@ -4,7 +4,10 @@ export async function waitForSuccess(
   provider: ProviderInterface,
   transactionHash: string,
 ) {
-  const receipt = await provider.waitForTransaction(transactionHash);
+  // Nodes behind one address can lag, so some answer that a sent transaction does not exist
+  const receipt = await provider.waitForTransaction(transactionHash, {
+    lifeCycleRetries: 30,
+  });
   if (receipt.isReverted())
     throw new Error(
       `transaction ${transactionHash} reverted: ${receipt.value.revert_reason}`,

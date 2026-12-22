@@ -6,6 +6,7 @@ const NETWORKS = ["devnet", "sepolia"];
 
 export type Deployment = {
   account: { classHash: string };
+  loginChecker: { classHash: string; address: string };
   registry: { classHash: string; address: string };
 };
 
