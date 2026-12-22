@@ -1,0 +1,11 @@
+packages:
+  - chains/*/*
+  - packages/*
+  - tests/*
+
+catalog:
+  "@types/node": 26.6.12
+  starknet: 11.14.2
+  typescript: 7.0.2
+  vite: 8.4.4
+  vitest: 5.1.2

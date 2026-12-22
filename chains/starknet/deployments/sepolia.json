@@ -1,0 +1,13 @@
+{
+  "account": {
+    "classHash": "0x26ee8b0c1d8784f72fc2a2284acb40e229024b4e6b6201d9f81f7ed4299701b"
+  },
+  "loginChecker": {
+    "classHash": "0x510add5c547858da69770e13f14272314fca911e55b55a5e31640b4b9b711bf",
+    "address": "0x7b7628c1ad30a486261bdf50c2ed0a1ce67c5a6b8369ab17fb72ecc1e533f75"
+  },
+  "registry": {
+    "classHash": "0x4489183c9da8eac2825ae879c941c4ec83a550b725de601f5cf9f492be77fee",
+    "address": "0x19b45eb70066f6e72ed619252fd2a6e56f4e6b034c096fb0c5ce44d83c371e8"
+  }
+}

@@ -1,0 +1,10 @@
+target
+.snfoundry_cache/
+snfoundry_trace/
+coverage/
+profile/
+node_modules/
+.env*
+!.env.example
+!.env.devnet
+chains/starknet/deployments/devnet.json
