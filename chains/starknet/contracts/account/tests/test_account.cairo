@@ -19,8 +19,9 @@ use snforge_std::signature::stark_curve::{StarkCurveKeyPairImpl, StarkCurveSigne
 use snforge_std::signature::{KeyPairTrait, SignerTrait};
 use snforge_std::{
     ContractClassTrait, DeclareResultTrait, declare, start_cheat_block_number,
-    start_cheat_block_timestamp, start_cheat_proof_facts, start_cheat_signature, start_cheat_tip,
-    start_cheat_transaction_hash,
+    start_cheat_block_timestamp, start_cheat_caller_address, start_cheat_proof_facts,
+    start_cheat_signature, start_cheat_tip, start_cheat_transaction_hash,
+    start_cheat_transaction_version,
 };
 
 // Starknet
@@ -120,6 +121,19 @@ fn validate_deploy(account: IAccountDispatcher) -> felt252 {
 
 fn validate(account: IAccountDispatcher, calls: Array<Call>) -> felt252 {
     ISRC6Dispatcher { contract_address: account.contract_address }.__validate__(calls)
+}
+
+fn execute(account: IAccountDispatcher, calls: Array<Call>) {
+    ISRC6Dispatcher { contract_address: account.contract_address }.__execute__(calls);
+}
+
+fn is_valid_signature(
+    account: IAccountDispatcher, public_key: felt252, signer_secret: felt252,
+) -> felt252 {
+    let signer = KeyPairTrait::<felt252, felt252>::from_secret_key(signer_secret);
+    let (r, s) = signer.sign(TX_HASH).unwrap();
+    ISRC6Dispatcher { contract_address: account.contract_address }
+        .is_valid_signature(TX_HASH, array![SIGNATURE_VERSION, STARK_KEY, public_key, r, s])
 }
 
 fn login_call(account: IAccountDispatcher, key_hash: felt252) -> Call {
@@ -366,6 +380,45 @@ fn test_validate_with_a_login_rejects_missing_facts() {
 
     // Validate it (should panic)
     validate(account, array![login_call(account, key_hash(SESSION_SECRET))]);
+}
+
+#[test]
+fn test_is_valid_signature_accepts_only_a_live_key() {
+    let account = deploy_account();
+    register(account, key_hash(SESSION_SECRET));
+    let session_key = public_key(SESSION_SECRET);
+
+    // Verify the session key can sign a message
+    assert_eq!(is_valid_signature(account, session_key, SESSION_SECRET), starknet::VALIDATED);
+
+    // Verify a signature by another key is refused
+    assert_eq!(is_valid_signature(account, session_key, OTHER_SECRET), 0);
+
+    // Verify the session key is refused once it has expired
+    start_cheat_block_timestamp(account.contract_address, VALID_UNTIL);
+    assert_eq!(is_valid_signature(account, session_key, SESSION_SECRET), 0);
+}
+
+#[test]
+#[should_panic(expected: 'invalid caller')]
+fn test_execute_rejects_a_call_from_another_contract() {
+    let account = deploy_account();
+
+    // Execute from this test contract, with no transaction validated by the account (should panic)
+    execute(account, array![]);
+}
+
+#[test]
+#[should_panic(expected: 'invalid tx version')]
+fn test_execute_rejects_an_old_transaction_version() {
+    let account = deploy_account();
+
+    // Called by the network, in a transaction version too old to be safe
+    start_cheat_caller_address(account.contract_address, 0.try_into().unwrap());
+    start_cheat_transaction_version(account.contract_address, 0);
+
+    // Execute it (should panic)
+    execute(account, array![]);
 }
 
 #[test]

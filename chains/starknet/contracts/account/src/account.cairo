@@ -1,4 +1,5 @@
-// A proof may trust a provider's JWT key up to 1000 blocks after its removal from the registry
+// A proof can still trust a provider key removed after its base block, so its age is limited
+// __validate__ sees the block number rounded down to 100, so a proof lasts up to 99 blocks more
 pub const PROOF_VALIDITY_BLOCKS: u64 = 1000;
 
 // First item of every signature, so the signature layout can change later
