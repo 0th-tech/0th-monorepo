@@ -2,7 +2,13 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { json } from "node:stream/consumers";
-import { CairoBytes31, hash, num, type ProviderInterface } from "starknet";
+import {
+  type Account,
+  CairoBytes31,
+  hash,
+  num,
+  type ProviderInterface,
+} from "starknet";
 
 // FAKE values that only devnet accepts, an allowed program hash and devnet's own config hash
 const PROGRAM_HASH =
@@ -13,6 +19,7 @@ const CONFIG_HASH =
 // FAKE proof bytes, which devnet never reads since it runs with --proof-mode none
 const DUMMY_PROOF = "AAAAAA==";
 
+type SignedTransaction = Awaited<ReturnType<Account["getSignedTransaction"]>>;
 type Message = { order: number; to_address: string; payload: string[] };
 type SentMessage = Message & { from_address: string };
 type Invocation = {
@@ -33,10 +40,29 @@ function sentMessages(invocation: Invocation): SentMessage[] {
   return [...own, ...invocation.calls.flatMap(sentMessages)];
 }
 
+// The real prover refuses these too, so a bad request already fails on devnet
+function checkRequest(
+  method: string,
+  { tip, resource_bounds }: SignedTransaction,
+) {
+  if (method !== "starknet_proveTransaction") {
+    throw new Error(`unknown method ${method}`);
+  }
+  const prices = Object.values(resource_bounds).map(
+    (bound) => bound.max_price_per_unit,
+  );
+  if ([tip, ...prices].some((value) => BigInt(value) !== 0n)) {
+    throw new Error("the tip and all gas prices must be zero");
+  }
+  if (BigInt(resource_bounds.l2_gas.max_amount) === 0n) {
+    throw new Error("l2_gas.max_amount must not be zero");
+  }
+}
+
 // FAKE prover, which runs the transaction on devnet and returns facts in the real layout
 async function proveTransaction(
   provider: ProviderInterface,
-  transaction: object,
+  transaction: SignedTransaction,
 ) {
   // Devnet keeps no older state, so the base block is the latest one
   const block = await provider.getBlockLatestAccepted();
@@ -84,12 +110,14 @@ async function proveTransaction(
 
 export async function startFakeProver(provider: ProviderInterface) {
   const server = createServer(async (request, response) => {
-    const { id, params } = (await json(request)) as {
+    const { id, method, params } = (await json(request)) as {
       id: number;
-      params: { transaction: object };
+      method: string;
+      params: { transaction: SignedTransaction };
     };
     let reply;
     try {
+      checkRequest(method, params.transaction);
       reply = { result: await proveTransaction(provider, params.transaction) };
     } catch (e) {
       const data = e instanceof Error ? e.message : String(e);

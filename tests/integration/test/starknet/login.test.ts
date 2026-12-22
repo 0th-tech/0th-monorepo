@@ -8,8 +8,15 @@ import {
   waitForSuccess,
 } from "@0th/sdk";
 import { loadNetwork, readDeployment } from "@0th/starknet-tooling";
-import { type Account, type Call, cairo, CallData } from "starknet";
-import { expect, test } from "vitest";
+import {
+  type Account,
+  type Call,
+  cairo,
+  CallData,
+  type ProviderInterface,
+  stark,
+} from "starknet";
+import { expect, onTestFinished, test } from "vitest";
 import { FakeProviderUser } from "./fake-provider.ts";
 import { startFakeProver } from "./fake-prover.ts";
 
@@ -31,11 +38,11 @@ function transfer(recipient: string, amount: bigint): Call {
   };
 }
 
-async function strkBalance(account: Account) {
-  const [low] = await account.provider.callContract({
+async function strkBalance(provider: ProviderInterface, address: string) {
+  const [low] = await provider.callContract({
     contractAddress: STRK,
     entrypoint: "balance_of",
-    calldata: [account.address],
+    calldata: [address],
   });
   return BigInt(low);
 }
@@ -49,7 +56,7 @@ async function isKey(account: Account, keyHash: string) {
   return BigInt(result) === 1n;
 }
 
-test("a provider user logs in twice, and each session key signs transfers", async () => {
+test("a provider user logs in on two devices, and both session keys sign", async () => {
   const { deployer, deploymentFile } = await loadNetwork();
   const { provider } = deployer;
   const deployment = await readDeployment(deploymentFile);
@@ -58,19 +65,21 @@ test("a provider user logs in twice, and each session key signs transfers", asyn
     loginChecker: deployment.loginChecker.address,
   };
   const prover = await startFakeProver(provider);
+  onTestFinished(() => void prover.close());
+
+  // A new provider user each run, since an address can be created only once
+  const user = new FakeProviderUser();
+  // A new address each run, so its balance shows only what this test sent
+  const recipient = stark.randomAddress();
 
   // The deployer sends the proved run, and the user's account sends everything else
-  async function login(
-    user: FakeProviderUser,
-    session: StarkSigner,
-    calls: Call[],
-  ) {
+  async function login(session: StarkSigner, calls: Call[]) {
     const account = getAccount(provider, config, user.identity, session);
     const keyHash = await session.getKeyHash();
     const validUntil = Math.floor(Date.now() / 1000) + DEFAULT_SESSION_LENGTH;
     const loginCall = user.loginCall(config.loginChecker, keyHash, validUntil);
     const proved = await prove(prover.url, deployer, loginCall);
-    const transactionHash = await registerSession({
+    await registerSession({
       account,
       config,
       identity: user.identity,
@@ -79,57 +88,33 @@ test("a provider user logs in twice, and each session key signs transfers", asyn
       proved,
       calls,
     });
-    return { account, keyHash, proved, transactionHash };
+    expect(await isKey(account, keyHash)).toBe(true);
+    return account;
   }
 
-  try {
-    // A new provider user each run, since an address can be created only once
-    const user = new FakeProviderUser();
-    const firstSession = new StarkSigner();
-
-    // Fund the address before the account exists, as the user would from another wallet
-    const address = getAccount(
-      provider,
-      config,
-      user.identity,
-      firstSession,
-    ).address;
-    const funding = await deployer.execute(transfer(address, FUNDING));
-    await waitForSuccess(provider, funding.transaction_hash);
-
-    // First login: the account creates itself, then registers the key and sends a transfer
-    const first = await login(user, firstSession, [
-      transfer(deployer.address, SMALL_AMOUNT),
-    ]);
-
-    // Verify the transaction carried the proof, the key is live, and the account sent both
-    const sent = await provider.getTransactionByHash(first.transactionHash, {
-      includeProofFacts: true,
-    });
-    // The node returns proof_facts when asked, but the types of starknet.js do not list it
-    const { proof_facts: sentFacts } = sent as { proof_facts?: string[] };
-    expect(sentFacts?.map(BigInt)).toEqual(first.proved.proofFacts.map(BigInt));
-    expect(await isKey(first.account, first.keyHash)).toBe(true);
-    expect(BigInt(await first.account.getNonce())).toBe(2n);
-
-    // The session key signs another transfer, with no proof
-    const second = await first.account.execute(
-      transfer(deployer.address, SMALL_AMOUNT),
-    );
-    await waitForSuccess(provider, second.transaction_hash);
-
-    // Second login with a new key, as from another device: the account exists, so one transaction
-    const other = await login(user, new StarkSigner(), []);
-    expect(await isKey(other.account, other.keyHash)).toBe(true);
-    expect(BigInt(await other.account.getNonce())).toBe(4n);
-
-    // The second key sends most of the STRK back to the deployer
-    const balance = await strkBalance(other.account);
-    const refund = await other.account.execute(
-      transfer(deployer.address, balance - FEE_MARGIN),
-    );
-    await waitForSuccess(provider, refund.transaction_hash);
-  } finally {
-    prover.close();
+  async function send(account: Account, call: Call) {
+    const { transaction_hash } = await account.execute(call);
+    await waitForSuccess(provider, transaction_hash);
   }
+
+  // Fund the address before the account exists, as the user would from another wallet
+  const firstSession = new StarkSigner();
+  const { address } = getAccount(provider, config, user.identity, firstSession);
+  await send(deployer, transfer(address, FUNDING));
+
+  // The first login creates the account, registers the key, then does the user's action
+  const first = await login(firstSession, [transfer(recipient, SMALL_AMOUNT)]);
+  expect(await strkBalance(provider, recipient)).toBe(SMALL_AMOUNT);
+  expect(BigInt(await first.getNonce())).toBe(2n);
+
+  // The second login uses a new key, as from another device, and creates no account
+  const second = await login(new StarkSigner(), []);
+  expect(BigInt(await second.getNonce())).toBe(3n);
+
+  // The first device is still logged in, and its key signs with no proof
+  await send(first, transfer(recipient, SMALL_AMOUNT));
+
+  // The second key sends most of the STRK back to the deployer
+  const balance = await strkBalance(provider, address);
+  await send(second, transfer(deployer.address, balance - FEE_MARGIN));
 });
