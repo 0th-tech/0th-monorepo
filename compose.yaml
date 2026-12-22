@@ -17,3 +17,22 @@ services:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:5050/is_alive"]
       interval: 1s
       retries: 30
+
+  prover:
+    profiles: [prover]
+    image: 0th-tx-prover:rc17-avx2
+    build:
+      context: https://github.com/starkware-libs/sequencer.git#APOLLO-0.14.4-RC.17
+      dockerfile: crates/starknet_transaction_prover/Dockerfile
+      args:
+        # The published image runs only on a CPU with AVX-512
+        TARGET_CPU: x86-64-v3
+    environment:
+      RPC_URL: ${STARKNET_RPC_URL-}
+      CHAIN_ID: SN_SEPOLIA
+      # If true, the prover sends the user's provider token to the RPC node
+      PREFETCH_STATE: "false"
+      MAX_CONCURRENT_REQUESTS: "1"
+    ports: ["127.0.0.1:3000:3000"]
+    mem_limit: 22g
+    memswap_limit: 22g

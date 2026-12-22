@@ -1,6 +1,8 @@
 COMPOSE = docker compose -p 0th-$(NETWORK)
 export NETWORK ?= devnet
 
+unexport STARKNET_RPC_URL
+
 devnet-up:
 	$(COMPOSE) up -d --wait devnet
 
@@ -12,9 +14,15 @@ devnet-restart: devnet-down devnet-up
 devnet-logs:
 	$(COMPOSE) logs -f
 
+# The real prover does not work on devnet
+prover:
+	docker compose -p 0th-sepolia --env-file chains/starknet/.env.sepolia up prover
+
 test:
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml fmt --check
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml test
+	scarb --manifest-path chains/starknet/contracts/Scarb.toml build
+	pnpm --filter @0th/starknet-tooling run check-builtins
 	pnpm -r run typecheck
 	pnpm -r run test
 
@@ -25,4 +33,4 @@ deploy-contracts:
 integration:
 	pnpm --filter @0th/integration run integration
 
-.PHONY: devnet-up devnet-down devnet-restart devnet-logs test deploy-contracts integration
+.PHONY: devnet-up devnet-down devnet-restart devnet-logs prover test deploy-contracts integration

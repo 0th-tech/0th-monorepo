@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "check-builtins": "node scripts/check-builtins.ts",
     "deploy-contracts": "node scripts/deploy-contracts.ts",
     "typecheck": "tsc"
   },

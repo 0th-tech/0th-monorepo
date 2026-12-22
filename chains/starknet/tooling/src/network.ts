@@ -30,6 +30,8 @@ export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
   };
 
   return {
+    name,
+    proverUrl: () => env("PROVER_URL"),
     deployer: new Account({
       provider: {
         nodeUrl: env("STARKNET_RPC_URL"),

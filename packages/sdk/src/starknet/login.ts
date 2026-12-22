@@ -71,6 +71,8 @@ export async function registerSession({
   };
   const { transaction_hash } = await account.execute([login, ...calls], {
     ...proved,
+    // Without it, starknet.js signs with nonce 0 when the node does not answer
+    nonce: await account.getNonce(),
     // The account registers the key in __validate__, so the fee estimate must run it
     skipValidate: false,
   });

@@ -16,7 +16,7 @@ import {
   type ProviderInterface,
   stark,
 } from "starknet";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { FakeProviderUser } from "./fake-provider.ts";
 import { startFakeProver } from "./fake-prover.ts";
 
@@ -57,15 +57,16 @@ async function isKey(account: Account, keyHash: string) {
 }
 
 test("a provider user logs in on two devices, and both session keys sign", async () => {
-  const { deployer, deploymentFile } = await loadNetwork();
+  const { name, deployer, deploymentFile, proverUrl } = await loadNetwork();
   const { provider } = deployer;
   const deployment = await readDeployment(deploymentFile);
   const config: AccountConfig = {
     classHash: deployment.account.classHash,
     loginChecker: deployment.loginChecker.address,
   };
-  const prover = await startFakeProver(provider);
-  onTestFinished(() => void prover.close());
+  // The real prover does not work on devnet, so the test starts a fake one
+  const prover =
+    name === "devnet" ? await startFakeProver(provider) : proverUrl();
 
   // A new provider user each run, since an address can be created only once
   const user = new FakeProviderUser();
@@ -78,7 +79,7 @@ test("a provider user logs in on two devices, and both session keys sign", async
     const keyHash = await session.getKeyHash();
     const validUntil = Math.floor(Date.now() / 1000) + DEFAULT_SESSION_LENGTH;
     const loginCall = user.loginCall(config.loginChecker, keyHash, validUntil);
-    const proved = await prove(prover.url, deployer, loginCall);
+    const proved = await prove(prover, deployer, loginCall);
     await registerSession({
       account,
       config,

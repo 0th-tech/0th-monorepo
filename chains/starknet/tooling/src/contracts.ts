@@ -2,10 +2,10 @@ import { isDeployed, waitForSuccess } from "@0th/sdk";
 import { readFile } from "node:fs/promises";
 import type { Account } from "starknet";
 
-const build = new URL("../../contracts/target/dev/", import.meta.url);
+export const buildDir = new URL("../../contracts/target/dev/", import.meta.url);
 
-async function readBuild(file: string) {
-  return JSON.parse(await readFile(new URL(file, build), "utf8"));
+export async function readBuild(file: string) {
+  return JSON.parse(await readFile(new URL(file, buildDir), "utf8"));
 }
 
 export async function ensureDeclared(

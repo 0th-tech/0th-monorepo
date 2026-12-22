@@ -9,6 +9,7 @@ import {
   num,
   type ProviderInterface,
 } from "starknet";
+import { onTestFinished } from "vitest";
 
 // FAKE values that only devnet accepts, an allowed program hash and devnet's own config hash
 const PROGRAM_HASH =
@@ -129,5 +130,6 @@ export async function startFakeProver(provider: ProviderInterface) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
+  onTestFinished(() => void server.close());
+  return `http://127.0.0.1:${port}`;
 }
