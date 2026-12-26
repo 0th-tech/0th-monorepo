@@ -1,4 +1,9 @@
 export {
+  fetchProviderKeys,
+  type ProviderKey,
+  PROVIDERS,
+} from "./providers.ts";
+export {
   type AccountConfig,
   getAccount,
   isDeployed,

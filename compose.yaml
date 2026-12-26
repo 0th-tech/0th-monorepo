@@ -18,6 +18,25 @@ services:
       interval: 1s
       retries: 30
 
+  key-sync:
+    profiles: [key-sync]
+    build:
+      context: .
+      dockerfile: apps/key-sync/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      NETWORK: ${NETWORK:-devnet}
+    # Devnet listens only on the local machine
+    network_mode: host
+    volumes:
+      - type: bind
+        source: chains/starknet/.env.${NETWORK:-devnet}
+        target: /app/chains/starknet/.env.${NETWORK:-devnet}
+        read_only: true
+        bind: { create_host_path: false }
+      - ./chains/starknet/deployments:/app/chains/starknet/deployments:ro
+
   prover:
     profiles: [prover]
     image: 0th-tx-prover:rc17-avx2
