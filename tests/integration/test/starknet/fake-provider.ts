@@ -1,5 +1,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 
+const KEY_ID = "test key";
+
 function encode(part: object): string {
   return Buffer.from(JSON.stringify(part)).toString("base64url");
 }
@@ -11,15 +13,20 @@ export class FakeProvider {
   readonly clientId =
     "123456789012-0123456789abcdefghijklmnopqrstuv.apps.login.provider.test";
   readonly #keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  readonly #jwk = this.#keys.publicKey.export({ format: "jwk" });
   // A real provider publishes it in this form too, in its key list
-  readonly modulus = this.#keys.publicKey.export({ format: "jwk" }).n!;
+  readonly modulus = this.#jwk.n!;
+
+  keyList() {
+    return { keys: [{ ...this.#jwk, kid: KEY_ID, alg: "RS256", use: "sig" }] };
+  }
 
   logIn(
     userId: string,
     nonce: string,
     issuedAt = Math.floor(Date.now() / 1000),
   ): string {
-    const header = { alg: "RS256", kid: "test key", typ: "JWT" };
+    const header = { alg: "RS256", kid: KEY_ID, typ: "JWT" };
     const claims = {
       iss: this.issuer,
       azp: this.clientId,

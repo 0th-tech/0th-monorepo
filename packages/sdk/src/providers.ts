@@ -7,6 +7,11 @@ export const PROVIDERS = {
   },
 };
 
+// A provider may write its issuer with or without https, and both must give the same account
+export function issuerName(issuer: string): string {
+  return issuer.replace(/^https:\/\//, "");
+}
+
 // The modulus is in base64url
 export type ProviderKey = { id: string; modulus: string };
 

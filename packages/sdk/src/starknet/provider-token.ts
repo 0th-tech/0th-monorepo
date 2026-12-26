@@ -7,6 +7,7 @@ import {
   hash,
 } from "starknet";
 import { fromBase64url } from "../base64url.ts";
+import { issuerName } from "../providers.ts";
 import { rsaHint, toLimbs } from "./rsa.ts";
 
 const IDENTITY = CairoBytes31.fromText("0th identity").toHexString();
@@ -90,9 +91,8 @@ export function proveJwtCall(
   };
 }
 
-// A provider may write its issuer with or without https, and both must give the same account
 function issuerFelts(issuer: string): string[] {
-  return textFelts(issuer.replace(/^https:\/\//, ""));
+  return textFelts(issuerName(issuer));
 }
 
 // Without fromText, starknet.js would read a user id made of digits as a number

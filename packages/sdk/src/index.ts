@@ -1,5 +1,6 @@
 export {
   fetchProviderKeys,
+  issuerName,
   type ProviderKey,
   PROVIDERS,
 } from "./providers.ts";
@@ -8,6 +9,7 @@ export {
   getAccount,
   isDeployed,
 } from "./starknet/account.ts";
+export { fetchProof, fetchSalt } from "./starknet/dapp-server.ts";
 export {
   defaultExpiry,
   type Proved,

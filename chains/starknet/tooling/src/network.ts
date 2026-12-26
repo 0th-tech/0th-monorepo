@@ -10,6 +10,10 @@ export type Deployment = {
   registry: { classHash: string; address: string };
 };
 
+export function deploymentFile(network: string): URL {
+  return new URL(`../../deployments/${network}.json`, import.meta.url);
+}
+
 export async function readDeployment(file: URL): Promise<Deployment> {
   return JSON.parse(await readFile(file, "utf8"));
 }
@@ -40,6 +44,6 @@ export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
       address: env("DEPLOYER_ADDRESS"),
       signer: env("DEPLOYER_PRIVATE_KEY"),
     }),
-    deploymentFile: new URL(`../../deployments/${name}.json`, import.meta.url),
+    deploymentFile: deploymentFile(name),
   };
 }
