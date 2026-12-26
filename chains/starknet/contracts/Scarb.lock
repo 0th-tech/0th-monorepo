@@ -17,6 +17,9 @@ dependencies = [
 name = "login_checker"
 version = "0.1.0"
 dependencies = [
+ "openzeppelin_interfaces",
+ "registry",
+ "rsa",
  "snforge_std",
 ]
 
@@ -71,6 +74,13 @@ version = "0.1.0"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_introspection",
+ "snforge_std",
+]
+
+[[package]]
+name = "rsa"
+version = "0.1.0"
+dependencies = [
  "snforge_std",
 ]
 

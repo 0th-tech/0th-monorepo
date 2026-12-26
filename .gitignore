@@ -8,3 +8,5 @@ node_modules/
 !.env.example
 !.env.devnet
 chains/starknet/deployments/devnet.json
+chains/starknet/contracts/rsa/tests/data/wycheproof.txt
+chains/starknet/contracts/login_checker/tests/data/login.txt
