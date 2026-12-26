@@ -109,6 +109,10 @@ pub mod Account {
     fn __execute__(self: @ContractState, calls: Array<Call>) {
         assert(get_caller_address().is_zero(), 'invalid caller');
         assert(is_tx_version_valid(), 'invalid tx version');
+        // __validate__ sees time rounded down to the hour, so it can accept an expired key
+        // Only a fee estimate has no signature, since __validate__ refuses an empty one
+        let signature = get_tx_info().unbox().signature;
+        assert(signature.is_empty() || self.is_live(signer_hash(signature)), 'session expired');
         execute_calls(calls.span());
     }
 
@@ -183,7 +187,6 @@ pub mod Account {
             assert(facts.message_hashes == [message_hash].span(), 'invalid proof');
         }
 
-        // __validate__ sees time rounded down to the hour, so a key lasts up to an hour past expiry
         fn is_live(self: @ContractState, key_hash: felt252) -> bool {
             self.keys.read(key_hash) > get_block_timestamp()
         }
@@ -195,10 +198,13 @@ pub mod Account {
             if *signature[0] != super::SIGNATURE_VERSION || *signature[1] != super::STARK_KEY {
                 return false;
             }
-            let public_key = *signature[2];
-            let key_hash = poseidon_hash_span([super::STARK_KEY, public_key].span());
-            self.is_live(key_hash)
-                && is_valid_stark_signature(hash, public_key, signature.slice(3, 2))
+            self.is_live(signer_hash(signature))
+                && is_valid_stark_signature(hash, *signature[2], signature.slice(3, 2))
         }
+    }
+
+    // A signature holds the version, the key type, the public key, then r and s
+    fn signer_hash(signature: Span<felt252>) -> felt252 {
+        poseidon_hash_span(signature.slice(1, 2))
     }
 }
