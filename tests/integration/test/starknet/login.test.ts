@@ -1,8 +1,12 @@
 import {
   type AccountConfig,
-  DEFAULT_SESSION_LENGTH,
+  defaultExpiry,
   getAccount,
+  identity,
+  loginNonce,
   prove,
+  proveJwtCall,
+  providerKeyHash,
   registerSession,
   StarkSigner,
   waitForSuccess,
@@ -16,8 +20,8 @@ import {
   type ProviderInterface,
   stark,
 } from "starknet";
-import { expect, test } from "vitest";
-import { FakeProviderUser } from "./fake-provider.ts";
+import { expect, onTestFinished, test } from "vitest";
+import { FakeProvider } from "./fake-provider.ts";
 import { startFakeProver } from "./fake-prover.ts";
 
 // Same address on devnet and Sepolia
@@ -68,22 +72,42 @@ test("a provider user logs in on two devices, and both session keys sign", async
   const prover =
     name === "devnet" ? await startFakeProver(provider) : proverUrl();
 
-  // A new provider user each run, since an address can be created only once
-  const user = new FakeProviderUser();
+  async function send(account: Account, calls: Call | Call[]) {
+    const { transaction_hash } = await account.execute(calls);
+    await waitForSuccess(provider, transaction_hash);
+  }
+
+  const tokenProvider = new FakeProvider();
+  const { issuer, clientId, modulus } = tokenProvider;
+  const registryCall = (entrypoint: string): Call => ({
+    contractAddress: deployment.registry.address,
+    entrypoint,
+    calldata: [providerKeyHash(issuer, modulus)],
+  });
+
+  // A new salt each run gives a new address, since an address can be created only once
+  const userId = "123456789012345678901";
+  const salt = stark.randomAddress();
+  const userIdentity = identity({ issuer, clientId, userId, salt });
   // A new address each run, so its balance shows only what this test sent
   const recipient = stark.randomAddress();
 
-  // The deployer sends the proved run, and the user's account sends everything else
+  // The login checker sends the proved run, and the user's account sends everything else
   async function login(session: StarkSigner, calls: Call[]) {
-    const account = getAccount(provider, config, user.identity, session);
+    const account = getAccount(provider, config, userIdentity, session);
     const keyHash = await session.getKeyHash();
-    const validUntil = Math.floor(Date.now() / 1000) + DEFAULT_SESSION_LENGTH;
-    const loginCall = user.loginCall(config.loginChecker, keyHash, validUntil);
-    const proved = await prove(prover, deployer, loginCall);
+    const validUntil = defaultExpiry();
+    const request = { keyHash, validUntil, randomness: stark.randomAddress() };
+    const token = tokenProvider.logIn(userId, loginNonce(request));
+    const proved = await prove(
+      prover,
+      provider,
+      proveJwtCall(config.loginChecker, { token, modulus, salt, ...request }),
+    );
     await registerSession({
       account,
       config,
-      identity: user.identity,
+      identity: userIdentity,
       keyHash,
       validUntil,
       proved,
@@ -93,15 +117,12 @@ test("a provider user logs in on two devices, and both session keys sign", async
     return account;
   }
 
-  async function send(account: Account, call: Call) {
-    const { transaction_hash } = await account.execute(call);
-    await waitForSuccess(provider, transaction_hash);
-  }
-
+  // The registry trusts the test provider's key only during this test
   // Fund the address before the account exists, as the user would from another wallet
   const firstSession = new StarkSigner();
-  const { address } = getAccount(provider, config, user.identity, firstSession);
-  await send(deployer, transfer(address, FUNDING));
+  const { address } = getAccount(provider, config, userIdentity, firstSession);
+  await send(deployer, [registryCall("renew_key"), transfer(address, FUNDING)]);
+  onTestFinished(() => send(deployer, registryCall("remove_key")));
 
   // The first login creates the account, registers the key, then does the user's action
   const first = await login(firstSession, [transfer(recipient, SMALL_AMOUNT)]);

@@ -5,8 +5,11 @@ edition = "2024_07"
 
 [dependencies]
 starknet = "2.22.0"
+registry = { path = "../registry" }
+rsa = { path = "../rsa" }
 
 [dev-dependencies]
+openzeppelin_interfaces = "2.2.0"
 snforge_std = "0.65.0"
 assert_macros = "2.22.0"
 
@@ -15,6 +18,8 @@ assert_macros = "2.22.0"
 [[target.starknet-contract]]
 sierra = true
 casm = true
+# The tests deploy it
+build-external-contracts = ["registry::registry::Registry"]
 
 [scripts]
 test.workspace = true
