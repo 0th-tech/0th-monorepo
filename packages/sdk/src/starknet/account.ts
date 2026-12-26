@@ -31,9 +31,9 @@ export function getAccount(
   return new Account({ provider, address, signer, cairoVersion: "1" });
 }
 
-// The account has no key before the first login, so it refuses any signature on its creation
-class CreationSigner extends Signer {
-  override async signDeployAccountTransaction(): Promise<Signature> {
+// Neither a new account nor the login checker has a key, so neither takes a signature
+export class UnsignedSigner extends Signer {
+  protected override async signRaw(): Promise<Signature> {
     return [];
   }
 }
@@ -44,7 +44,7 @@ export async function ensureAccountDeployed(
   config: AccountConfig,
   identity: string,
 ) {
-  const account = getAccount(provider, config, identity, new CreationSigner());
+  const account = getAccount(provider, config, identity, new UnsignedSigner());
   if (await isDeployed(provider, account.address)) return;
 
   const { transaction_hash } = await account.deployAccount(

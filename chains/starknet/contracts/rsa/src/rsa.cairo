@@ -12,7 +12,7 @@ const CARRY_LIMIT: felt252 = 0x80000000000000000000000000000000;
 const SQUARINGS: u32 = 16;
 const HINT_LEN: u32 = LIMBS + (SQUARINGS + 1) * 2 * LIMBS;
 
-// The key must have 2048 bits and the exponent 65537. The caller checks its length
+// The key length is not checked here, so the caller must trust only keys of 2048 bits
 // The hint is the signature, then the quotient and remainder of each multiplication
 // The prover refuses the builtins that core::circuit runs on, so this uses only felt arithmetic
 pub fn is_valid_rs256(
