@@ -6,6 +6,7 @@ import {
   CallData,
   hash,
 } from "starknet";
+import { fromBase64url } from "../base64url.ts";
 import { rsaHint, toLimbs } from "./rsa.ts";
 
 const IDENTITY = CairoBytes31.fromText("0th identity").toHexString();
@@ -97,9 +98,4 @@ function issuerFelts(issuer: string): string[] {
 // Without fromText, starknet.js would read a user id made of digits as a number
 function textFelts(text: string): string[] {
   return CairoByteArray.fromText(text).toApiRequest();
-}
-
-function fromBase64url(text: string): bigint {
-  const bytes = Uint8Array.fromBase64(text, { alphabet: "base64url" });
-  return BigInt(`0x${bytes.toHex()}`);
 }

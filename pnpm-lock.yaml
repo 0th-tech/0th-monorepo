@@ -203,6 +203,28 @@ importers:
 
   .: {}
 
+  apps/key-sync:
+    dependencies:
+      '@0th/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@0th/starknet-tooling':
+        specifier: workspace:*
+        version: link:../../chains/starknet/tooling
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@26.6.12)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12))
+
   chains/starknet/tooling:
     dependencies:
       '@0th/sdk':
