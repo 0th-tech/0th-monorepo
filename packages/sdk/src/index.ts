@@ -9,5 +9,6 @@ export {
   prove,
   registerSession,
 } from "./starknet/login.ts";
+export { rsaHint, toLimbs } from "./starknet/rsa.ts";
 export { StarkSigner } from "./starknet/signer.ts";
 export { waitForSuccess } from "./starknet/transaction.ts";

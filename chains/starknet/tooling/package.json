@@ -8,6 +8,7 @@
   "scripts": {
     "check-builtins": "node scripts/check-builtins.ts",
     "deploy-contracts": "node scripts/deploy-contracts.ts",
+    "test-data": "node scripts/test-data.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
