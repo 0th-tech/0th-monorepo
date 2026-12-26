@@ -1,5 +1,5 @@
 [workspace]
-members = ["account", "login_checker", "registry"]
+members = ["account", "login_checker", "registry", "rsa"]
 
 [workspace.scripts]
 test = "snforge test"

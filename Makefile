@@ -19,6 +19,7 @@ prover:
 	docker compose -p 0th-sepolia --env-file chains/starknet/.env.sepolia up prover
 
 test:
+	pnpm --filter @0th/starknet-tooling run test-data
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml fmt --check
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml test
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml build
