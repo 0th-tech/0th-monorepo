@@ -125,6 +125,8 @@ export async function readStatus(
 
 // Once the key is registered, the provider's token is no longer needed
 export function forgetToken({ session }: Login) {
+  // Another tab may have logged out or logged in again since
+  if (loadSession()?.privateKey !== session.privateKey) return;
   saveSession({ ...session, token: undefined });
 }
 
