@@ -18,6 +18,43 @@ services:
       interval: 1s
       retries: 30
 
+  key-sync:
+    profiles: [key-sync]
+    build:
+      context: .
+      dockerfile: apps/key-sync/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      NETWORK: ${NETWORK:-devnet}
+    # Devnet listens only on the local machine
+    network_mode: host
+    volumes:
+      - type: bind
+        source: chains/starknet/.env.${NETWORK:-devnet}
+        target: /app/chains/starknet/.env.${NETWORK:-devnet}
+        read_only: true
+        bind: { create_host_path: false }
+      - ./chains/starknet/deployments:/app/chains/starknet/deployments:ro
+
+  # It gets only the settings it needs, never the registry admin key
+  server:
+    profiles: [server]
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      NETWORK: ${NETWORK:-devnet}
+      STARKNET_RPC_URL: ${DOCKER_RPC_URL:-${STARKNET_RPC_URL-}}
+      PROVER_URL: http://prover:3000
+      PROVIDER_CLIENT_ID: ${PROVIDER_CLIENT_ID-}
+      SALT_SEED: ${SALT_SEED-}
+    ports: ["127.0.0.1:3001:3001"]
+    volumes:
+      - ./chains/starknet/deployments:/app/chains/starknet/deployments:ro
+
   prover:
     profiles: [prover]
     image: 0th-tx-prover:rc17-avx2
@@ -36,3 +73,23 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     mem_limit: 22g
     memswap_limit: 22g
+
+  # Devnet cannot serve the real prover, so this one takes its place and its name there
+  fake-prover:
+    profiles: [fake-prover]
+    image: node:26.10.0-slim
+    working_dir: /app/tests/integration
+    command: [node, test/starknet/fake-prover-main.ts]
+    init: true
+    environment:
+      STARKNET_RPC_URL: http://devnet:5050/rpc
+    networks:
+      default:
+        aliases: [prover]
+    volumes:
+      - type: bind
+        source: node_modules
+        target: /app/node_modules
+        read_only: true
+        bind: { create_host_path: false }
+      - ./tests/integration:/app/tests/integration:ro

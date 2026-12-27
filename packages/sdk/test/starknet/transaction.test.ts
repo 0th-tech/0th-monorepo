@@ -18,3 +18,17 @@ test("waitForSuccess does not throw when the node fails after the transaction su
   // A dapp that saw a failure here could send the user's transfer twice
   await expect(waitForSuccess(provider, "0x1")).resolves.toBeUndefined();
 });
+
+test("waitForSuccess says the result is unknown when the node stops answering", async () => {
+  // The transaction is sent, then the node never tells what happened to it
+  const provider = {
+    waitForTransaction: async () => {
+      throw new Error("timed out");
+    },
+  } as unknown as ProviderInterface;
+
+  // The transaction may have worked, so the error must not say that it failed
+  await expect(waitForSuccess(provider, "0x1")).rejects.toThrow(
+    "transaction 0x1 was sent, but its result is unknown",
+  );
+});

@@ -422,6 +422,47 @@ fn test_execute_rejects_an_old_transaction_version() {
 }
 
 #[test]
+fn test_execute_accepts_a_key_until_it_expires() {
+    let account = deploy_account();
+    register(account, key_hash(SESSION_SECRET));
+
+    // Transaction signed by the session key, one second before VALID_UNTIL
+    cheat_stark_signature(account.contract_address, public_key(SESSION_SECRET), SESSION_SECRET);
+    start_cheat_caller_address(account.contract_address, 0.try_into().unwrap());
+    start_cheat_block_timestamp(account.contract_address, VALID_UNTIL - 1);
+
+    // Verify the account runs it
+    execute(account, array![]);
+}
+
+#[test]
+#[should_panic(expected: 'session expired')]
+fn test_execute_rejects_an_expired_key() {
+    let account = deploy_account();
+    register(account, key_hash(SESSION_SECRET));
+
+    // Transaction signed by the session key, at VALID_UNTIL
+    cheat_stark_signature(account.contract_address, public_key(SESSION_SECRET), SESSION_SECRET);
+    start_cheat_caller_address(account.contract_address, 0.try_into().unwrap());
+    start_cheat_block_timestamp(account.contract_address, VALID_UNTIL);
+
+    // Execute it (should panic)
+    execute(account, array![]);
+}
+
+#[test]
+fn test_execute_accepts_an_unsigned_fee_estimate() {
+    let account = deploy_account();
+
+    // A fee estimate has no signature and asks the network to skip __validate__
+    start_cheat_signature(account.contract_address, array![].span());
+    start_cheat_caller_address(account.contract_address, 0.try_into().unwrap());
+
+    // Verify the account runs it
+    execute(account, array![]);
+}
+
+#[test]
 fn test_validate_deploy_accepts_no_tip_and_no_signature() {
     let account = deploy_account();
 

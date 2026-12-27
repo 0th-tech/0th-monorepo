@@ -1,6 +1,4 @@
-import { once } from "node:events";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer, type Server } from "node:http";
 import { json } from "node:stream/consumers";
 import {
   type Account,
@@ -9,7 +7,6 @@ import {
   num,
   type ProviderInterface,
 } from "starknet";
-import { onTestFinished } from "vitest";
 
 // FAKE values that only devnet accepts, an allowed program hash and devnet's own config hash
 const PROGRAM_HASH =
@@ -109,15 +106,18 @@ async function proveTransaction(
   return { proof: DUMMY_PROOF, proof_facts: proofFacts };
 }
 
-export async function startFakeProver(provider: ProviderInterface) {
-  const server = createServer(async (request, response) => {
-    const { id, method, params } = (await json(request)) as {
-      id: number;
-      method: string;
-      params: { transaction: SignedTransaction };
-    };
+export function createFakeProver(provider: ProviderInterface): Server {
+  return createServer(async (request, response) => {
+    let id: number | null = null;
     let reply;
     try {
+      const body = (await json(request)) as {
+        id: number;
+        method: string;
+        params: { transaction: SignedTransaction };
+      };
+      id = body.id;
+      const { method, params } = body;
       checkRequest(method, params.transaction);
       reply = { result: await proveTransaction(provider, params.transaction) };
     } catch (e) {
@@ -127,9 +127,4 @@ export async function startFakeProver(provider: ProviderInterface) {
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ jsonrpc: "2.0", id, ...reply }));
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const { port } = server.address() as AddressInfo;
-  onTestFinished(() => void server.close());
-  return `http://127.0.0.1:${port}`;
 }

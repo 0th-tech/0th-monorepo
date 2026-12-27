@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@0th/sdk": "workspace:*",
+    "@0th/server": "workspace:*",
     "@0th/starknet-tooling": "workspace:*",
     "starknet": "catalog:"
   },

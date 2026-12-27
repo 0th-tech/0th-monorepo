@@ -1,24 +1,30 @@
-COMPOSE = docker compose -p 0th-devnet
 export NETWORK ?= devnet
+COMPOSE = docker compose -p 0th-$(NETWORK) --env-file chains/starknet/.env.$(NETWORK) --profile '*'
+# The real prover does not work on devnet
+PROVER = $(if $(filter devnet,$(NETWORK)),fake-prover,prover)
 
+# Compose would use the shell's value first, which may point to another network
 unexport STARKNET_RPC_URL
 
 devnet-up:
 	$(COMPOSE) up -d --wait devnet
 
-devnet-down:
+services-up:
+	$(COMPOSE) build server key-sync
+	$(COMPOSE) up -d --force-recreate --wait $(PROVER) server key-sync
+
+down:
 	$(COMPOSE) down
 
-devnet-restart: devnet-down devnet-up
-
-devnet-logs:
+logs:
 	$(COMPOSE) logs -f
 
-# The real prover does not work on devnet
-prover:
-	docker compose -p 0th-sepolia --env-file chains/starknet/.env.sepolia up prover
+demo:
+	pnpm --filter @0th/demo run build
+	pnpm --filter @0th/demo run preview
 
 test:
+	pnpm --filter @0th/starknet-tooling run test-data
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml fmt --check
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml test
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml build
@@ -33,4 +39,4 @@ deploy-contracts:
 integration:
 	pnpm --filter @0th/integration run integration
 
-.PHONY: devnet-up devnet-down devnet-restart devnet-logs prover test deploy-contracts integration
+.PHONY: devnet-up services-up down logs demo test deploy-contracts integration

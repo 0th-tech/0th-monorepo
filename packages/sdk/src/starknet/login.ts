@@ -1,18 +1,53 @@
-import { type Account, type BigNumberish, type Call, stark } from "starknet";
-import { type AccountConfig, ensureAccountDeployed } from "./account.ts";
+import {
+  Account,
+  type BigNumberish,
+  type Call,
+  type ProviderInterface,
+  stark,
+} from "starknet";
+import {
+  type AccountConfig,
+  ensureAccountDeployed,
+  UnsignedSigner,
+} from "./account.ts";
 import { waitForSuccess } from "./transaction.ts";
 
-// The length is in seconds, like the block time the account compares expiry with
-export const DEFAULT_SESSION_LENGTH = 30 * 24 * 3600;
+const DAY = 24 * 3600;
+const SESSION_DAYS = 30;
+
+// In seconds, like the block time the account compares it with
+// It is public on chain, so it is rounded up to the day to hide the second of the login
+export function defaultExpiry(): number {
+  return Math.ceil(Date.now() / 1000 / DAY + SESSION_DAYS) * DAY;
+}
+
+// The prover answers -32005 when it is already making another proof
+export const PROVER_BUSY = -32005;
+
+export class ProverError extends Error {
+  readonly code: number;
+
+  constructor(code: number, message: string) {
+    super(`prover error: ${message}`);
+    this.code = code;
+  }
+}
 
 export type Proved = { proof: string; proofFacts: string[] };
 
-// The prover requires zero prices and tip, so the sender pays nothing and needs no funds
+// The login checker sends its own run, unsigned, so proving a login needs no private key
+// The prover requires zero prices and tip, so the checker pays nothing
 export async function prove(
   proverUrl: string,
-  sender: Account,
+  provider: ProviderInterface,
   call: Call,
 ): Promise<Proved> {
+  const sender = new Account({
+    provider,
+    address: call.contractAddress,
+    signer: new UnsignedSigner(),
+    cairoVersion: "1",
+  });
   const transaction = await sender.getSignedTransaction(call, {
     nonce: await sender.getNonce("latest"),
     tip: 0n,
@@ -32,7 +67,7 @@ export async function prove(
     }),
   });
   const { result, error } = await response.json();
-  if (error) throw new Error(`prover error: ${JSON.stringify(error)}`);
+  if (error) throw new ProverError(error.code, JSON.stringify(error));
   return { proof: result.proof, proofFacts: result.proof_facts };
 }
 
