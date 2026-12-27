@@ -1,7 +1,5 @@
 export type DemoConfig = {
   network: string;
-  issuer: string;
-  authUrl: string;
   clientId: string;
   classHash: string;
   loginChecker: string;

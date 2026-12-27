@@ -1,4 +1,3 @@
-import { PROVIDERS } from "@0th/sdk";
 import {
   deploymentFile,
   readDeployment,
@@ -38,8 +37,6 @@ export default defineConfig(async () => {
   );
   const demo: DemoConfig = {
     network,
-    issuer: PROVIDERS.google.issuer,
-    authUrl: PROVIDERS.google.authUrl,
     clientId: env("PROVIDER_CLIENT_ID"),
     classHash: account.classHash,
     loginChecker: loginChecker.address,

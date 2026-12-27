@@ -1,5 +1,4 @@
 import {
-  type AccountConfig,
   clearSession,
   fetchProof,
   fetchSalt,
@@ -8,6 +7,7 @@ import {
   identity,
   isKeyRegistered,
   loadSession,
+  PROVIDERS,
   registerSession,
   saveSession,
   ServerError,
@@ -37,10 +37,6 @@ const SERVER = "/api";
 const NETWORK_KEY = "0th.demo.network";
 
 const provider = new RpcProvider({ nodeUrl: config.rpcUrl });
-const accountConfig: AccountConfig = {
-  classHash: config.classHash,
-  loginChecker: config.loginChecker,
-};
 
 export type Login = {
   session: Session & { identity: string };
@@ -51,7 +47,8 @@ export type Status = { strk: number; registered: boolean; canSend: boolean };
 
 class LoginExpired extends Error {}
 
-export const logIn = () => startLogin(config);
+export const logIn = () =>
+  startLogin({ ...PROVIDERS.google, clientId: config.clientId });
 export const forgetLogin = clearSession;
 
 export async function restoreLogin(): Promise<Login | undefined> {
@@ -69,12 +66,7 @@ export async function restoreLogin(): Promise<Login | undefined> {
   };
   saveSession(session);
   const signer = new StarkSigner(session.privateKey);
-  const account = getAccount(
-    provider,
-    accountConfig,
-    session.identity,
-    signer,
-  );
+  const account = getAccount(provider, config, session.identity, signer);
   const login = { session, account };
 
   // Devnet has no faucet page, but it can create STRK
@@ -89,7 +81,7 @@ export async function restoreLogin(): Promise<Login | undefined> {
 async function fetchIdentity(token: string | undefined): Promise<string> {
   if (token === undefined) throw new LoginExpired();
   return identity({
-    issuer: config.issuer,
+    issuer: PROVIDERS.google.issuer,
     clientId: config.clientId,
     userId: userIdOf(token),
     salt: await fetchSalt(SERVER, token),
