@@ -168,26 +168,14 @@ export async function send(
   say("Asking the server for a proof. It takes about 30 seconds.");
   const proved = await fetchProof(SERVER, { token, ...request });
   say("Creating the account and sending. It takes about a minute.");
-  try {
-    return await registerSession({
-      account,
-      config: accountConfig,
-      identity,
-      ...request,
-      proved,
-      calls: [transfer],
-    });
-  } catch (error) {
-    const registeredNow = await isKeyRegistered(
-      provider,
-      account.address,
-      request.keyHash,
-    ).catch(() => false);
-    if (!registeredNow) throw error;
-    throw new Error(
-      `The key is registered, but the transfer failed. Send again, no new proof is needed. ${describe(error)}`,
-    );
-  }
+  return registerSession({
+    account,
+    config,
+    identity,
+    ...request,
+    proved,
+    calls: [transfer],
+  });
 }
 
 export function needsLogin(error: unknown): boolean {
