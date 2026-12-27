@@ -1,4 +1,11 @@
-import { issuerName, prove, proveJwtCall } from "@0th/sdk";
+import {
+  issuerName,
+  loginNonce,
+  PROVER_BUSY,
+  prove,
+  ProverError,
+  proveJwtCall,
+} from "@0th/sdk";
 import { createRemoteJWKSet, errors, exportJWK, jwtVerify } from "jose";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { json } from "node:stream/consumers";
@@ -46,17 +53,24 @@ export function createDappServer(config: ServerConfig): Server {
     }
     const body = await readBody(request);
     const token = readText(body, "token");
-    const { userId, modulus } = await checkToken(token);
+    const { userId, modulus, nonce } = await checkToken(token);
     const salt = userSalt(config.saltSeed, config, userId);
     if (route === "POST /salt") return { salt };
 
+    const session = {
+      keyHash: readFelt(body, "keyHash"),
+      validUntil: readFelt(body, "validUntil"),
+      randomness: readFelt(body, "randomness"),
+    };
+    // The login checker refuses this too, but only after a prover run of about 30 seconds
+    if (nonce !== loginNonce(session)) {
+      throw new RequestError(400, "the token does not name this key");
+    }
     const call = proveJwtCall(config.loginChecker, {
       token,
       modulus,
       salt,
-      keyHash: readFelt(body, "keyHash"),
-      validUntil: readFelt(body, "validUntil"),
-      randomness: readFelt(body, "randomness"),
+      ...session,
     });
     return prove(config.proverUrl, config.provider, call);
   }
@@ -70,6 +84,9 @@ export function createDappServer(config: ServerConfig): Server {
       if (error instanceof RequestError) {
         status = error.status;
         reply = { error: error.message };
+      } else if (error instanceof ProverError && error.code === PROVER_BUSY) {
+        status = 503;
+        reply = { error: "the prover is busy" };
       } else {
         // Never log the request, since it holds the user's token
         console.error("request failed:", error);
@@ -95,7 +112,7 @@ function tokenChecker({ issuer, keysUrl, clientId }: ServerConfig) {
         requiredClaims: ["sub", "exp"],
       });
       const { n } = await exportJWK(key);
-      return { userId: payload.sub!, modulus: n! };
+      return { userId: payload.sub!, modulus: n!, nonce: payload.nonce };
     } catch (error) {
       if (
         error instanceof errors.JOSEError &&

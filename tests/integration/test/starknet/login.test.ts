@@ -5,6 +5,7 @@ import {
   fetchSalt,
   getAccount,
   identity,
+  isKeyRegistered,
   loginNonce,
   providerKeyHash,
   registerSession,
@@ -53,15 +54,6 @@ async function strkBalance(provider: ProviderInterface, address: string) {
     calldata: [address],
   });
   return BigInt(low);
-}
-
-async function isKey(account: Account, keyHash: string) {
-  const [result] = await account.provider.callContract({
-    contractAddress: account.address,
-    entrypoint: "is_key",
-    calldata: [keyHash],
-  });
-  return BigInt(result) === 1n;
 }
 
 test("a provider user logs in on two devices, and both session keys sign", async () => {
@@ -136,7 +128,9 @@ test("a provider user logs in on two devices, and both session keys sign", async
         proved,
         calls,
       });
-      expect(await isKey(account, keyHash)).toBe(true);
+      expect(await isKeyRegistered(provider, account.address, keyHash)).toBe(
+        true,
+      );
     }
     return { account, register };
   }

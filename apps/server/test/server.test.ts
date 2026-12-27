@@ -1,4 +1,4 @@
-import { fetchProof, fetchSalt } from "@0th/sdk";
+import { fetchProof, fetchSalt, loginNonce } from "@0th/sdk";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
@@ -28,6 +28,7 @@ function logIn(claims: JWTPayload = {}, key = privateKey) {
     iss: ISSUER,
     aud: CLIENT_ID,
     sub: "123",
+    nonce: loginNonce(REQUEST),
     exp: Math.floor(Date.now() / 1000) + 3600,
     ...claims,
   })
@@ -39,7 +40,9 @@ function logIn(claims: JWTPayload = {}, key = privateKey) {
 const DOWN = "http://127.0.0.1:1";
 
 // FAKE node and prover in one, which fails every proof
-function startFailingProver(): Promise<string> {
+function startFailingProver(
+  error = { code: -32603, message: "the login reverted" },
+): Promise<string> {
   return listen(
     createServer(async (request, response) => {
       const { id, method } = (await json(request)) as {
@@ -49,9 +52,7 @@ function startFailingProver(): Promise<string> {
       const replies: Record<string, object> = {
         starknet_chainId: { result: constants.StarknetChainId.SN_SEPOLIA },
         starknet_getNonce: { result: "0x0" },
-        starknet_proveTransaction: {
-          error: { code: -32603, message: "the login reverted" },
-        },
+        starknet_proveTransaction: { error },
       };
       response.end(JSON.stringify({ jsonrpc: "2.0", id, ...replies[method] }));
     }),
@@ -108,6 +109,32 @@ test("a token that is not a valid login to this dapp gets no salt and no proof",
       "401",
     );
   }
+});
+
+test("a proof is refused when the token names another key, expiry or randomness", async () => {
+  const server = await startServer();
+  const token = await logIn();
+
+  for (const other of [
+    { keyHash: "0x3" },
+    { validUntil: 2 },
+    { randomness: "0x4" },
+  ]) {
+    await expect(
+      fetchProof(server, { token, ...REQUEST, ...other }),
+    ).rejects.toMatchObject({ status: 400 });
+  }
+});
+
+test("a busy prover gives 503, so the page can ask the user to try later", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const busy = await startFailingProver({ code: -32005, message: "busy" });
+  const server = await startServer({ nodeUrl: busy });
+
+  await expect(
+    fetchProof(server, { token: await logIn(), ...REQUEST }),
+  ).rejects.toMatchObject({ status: 503 });
 });
 
 test("a malformed request is refused", async () => {

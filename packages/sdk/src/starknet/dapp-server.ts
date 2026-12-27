@@ -2,6 +2,16 @@ import { num } from "starknet";
 import type { Proved } from "./login.ts";
 import type { SessionRequest } from "./provider-token.ts";
 
+// The page tells "log in again" (401) from "try later" (503) by the status
+export class ServerError extends Error {
+  readonly status: number;
+
+  constructor(url: string, status: number, text: string) {
+    super(`${url}: HTTP ${status} ${text}`);
+    this.status = status;
+  }
+}
+
 // The salt is part of the account address, so the page needs it to show the address
 export async function fetchSalt(
   serverUrl: string,
@@ -36,7 +46,7 @@ async function post(url: string, body: object) {
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(`${url}: HTTP ${response.status} ${await response.text()}`);
+    throw new ServerError(url, response.status, await response.text());
   }
   return response.json();
 }

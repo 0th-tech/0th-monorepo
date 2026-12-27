@@ -21,6 +21,18 @@ export function defaultExpiry(): number {
   return Math.ceil(Date.now() / 1000 / DAY + SESSION_DAYS) * DAY;
 }
 
+// The prover answers -32005 when it is already making another proof
+export const PROVER_BUSY = -32005;
+
+export class ProverError extends Error {
+  readonly code: number;
+
+  constructor(code: number, message: string) {
+    super(`prover error: ${message}`);
+    this.code = code;
+  }
+}
+
 export type Proved = { proof: string; proofFacts: string[] };
 
 // The login checker sends its own run, unsigned, so proving a login needs no private key
@@ -55,7 +67,7 @@ export async function prove(
     }),
   });
   const { result, error } = await response.json();
-  if (error) throw new Error(`prover error: ${JSON.stringify(error)}`);
+  if (error) throw new ProverError(error.code, JSON.stringify(error));
   return { proof: result.proof, proofFacts: result.proof_facts };
 }
 

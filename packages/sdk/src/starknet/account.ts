@@ -68,3 +68,22 @@ export async function isDeployed(provider: ProviderInterface, address: string) {
     throw e;
   }
 }
+
+// False too before the account exists, since it holds no key yet
+export async function isKeyRegistered(
+  provider: ProviderInterface,
+  address: string,
+  keyHash: string,
+) {
+  try {
+    const [registered] = await provider.callContract({
+      contractAddress: address,
+      entrypoint: "is_key",
+      calldata: [keyHash],
+    });
+    return BigInt(registered) === 1n;
+  } catch (e) {
+    if (e instanceof RpcError && e.isType("CONTRACT_NOT_FOUND")) return false;
+    throw e;
+  }
+}

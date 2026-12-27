@@ -1,4 +1,7 @@
+export function bytesFromBase64url(text: string): Uint8Array {
+  return Uint8Array.fromBase64(text, { alphabet: "base64url" });
+}
+
 export function fromBase64url(text: string): bigint {
-  const bytes = Uint8Array.fromBase64(text, { alphabet: "base64url" });
-  return BigInt(`0x${bytes.toHex()}`);
+  return BigInt(`0x${bytesFromBase64url(text).toHex()}`);
 }

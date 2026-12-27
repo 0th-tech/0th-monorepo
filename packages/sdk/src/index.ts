@@ -8,12 +8,16 @@ export {
   type AccountConfig,
   getAccount,
   isDeployed,
+  isKeyRegistered,
 } from "./starknet/account.ts";
-export { fetchProof, fetchSalt } from "./starknet/dapp-server.ts";
+export { userIdOf } from "./token.ts";
+export { fetchProof, fetchSalt, ServerError } from "./starknet/dapp-server.ts";
 export {
   defaultExpiry,
   type Proved,
+  PROVER_BUSY,
   prove,
+  ProverError,
   registerSession,
 } from "./starknet/login.ts";
 export {
