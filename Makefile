@@ -19,6 +19,10 @@ down:
 logs:
 	$(COMPOSE) logs -f
 
+demo:
+	pnpm --filter @0th/demo run build
+	pnpm --filter @0th/demo run preview
+
 test:
 	pnpm --filter @0th/starknet-tooling run test-data
 	scarb --manifest-path chains/starknet/contracts/Scarb.toml fmt --check
@@ -35,4 +39,4 @@ deploy-contracts:
 integration:
 	pnpm --filter @0th/integration run integration
 
-.PHONY: devnet-up services-up down logs test deploy-contracts integration
+.PHONY: devnet-up services-up down logs demo test deploy-contracts integration

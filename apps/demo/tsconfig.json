@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The page runs in a browser, so Node's APIs must fail the typecheck
+    "types": [],
+    "lib": ["esnext", "dom"],
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web"
+  },
+  "include": ["src"]
+}

@@ -3,6 +3,7 @@ import { fromBase64url } from "./base64url.ts";
 export const PROVIDERS = {
   google: {
     issuer: "https://accounts.google.com",
+    authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     keysUrl: "https://www.googleapis.com/oauth2/v3/certs",
   },
 };

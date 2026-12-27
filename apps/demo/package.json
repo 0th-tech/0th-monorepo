@@ -1,0 +1,23 @@
+{
+  "name": "@0th/demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc && tsc -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@0th/sdk": "workspace:*",
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:",
+    "starknet": "catalog:"
+  },
+  "devDependencies": {
+    "@0th/starknet-tooling": "workspace:*",
+    "@solidjs/vite-plugin": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

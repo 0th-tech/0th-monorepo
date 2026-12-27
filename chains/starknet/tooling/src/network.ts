@@ -18,7 +18,8 @@ export async function readDeployment(file: URL): Promise<Deployment> {
   return JSON.parse(await readFile(file, "utf8"));
 }
 
-export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
+// Returns a reader of one setting, which fails when it is missing
+export async function readSettings(name: string) {
   if (!NETWORKS.includes(name)) {
     throw new Error(
       `unknown NETWORK ${name}, expected one of: ${NETWORKS.join(", ")}`,
@@ -27,11 +28,15 @@ export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
   const settings = parseEnv(
     await readFile(new URL(`../../.env.${name}`, import.meta.url), "utf8"),
   );
-  const env = (key: string) => {
+  return (key: string) => {
     const value = settings[key];
     if (!value) throw new Error(`${key} is missing from .env.${name}`);
     return value;
   };
+}
+
+export async function loadNetwork(name = process.env.NETWORK ?? "devnet") {
+  const env = await readSettings(name);
 
   return {
     name,

@@ -1,4 +1,12 @@
 export {
+  clearSession,
+  finishLogin,
+  loadSession,
+  saveSession,
+  type Session,
+  startLogin,
+} from "./starknet/browser.ts";
+export {
   fetchProviderKeys,
   issuerName,
   type ProviderKey,
